@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Shiori.Hub</title>
+  <link rel="stylesheet" href="app.css">
+</head>
+<body>
+  <div id="bg"></div>
+  <div id="mascot" hidden></div>
+  <div id="bubble"></div>
+  <div id="app">
+    <header id="titlebar" data-tauri-drag-region>
+      <span class="brand" data-tauri-drag-region><span class="figure"></span>SHIORI.HUB</span>
+      <div id="design-switch" data-raw><button data-pick-design="classic" title="Shiori.Hub Legacy">Legacy</button><button data-pick-design="shiori" title="Shiori.Hub New">New</button></div>
+      <div class="win">
+        <button id="win-min" title="Згорнути">&#x2013;</button>
+        <button id="win-max" title="Розгорнути">&#x25A1;</button>
+        <button id="win-close" title="Сховати в трей">&#x2715;</button>
+      </div>
+    </header>
+    <nav id="nav">
+      <button data-view="home">Головна</button>
+      <button data-view="catalog">Каталог</button>
+      <button data-view="lists">Мої списки</button>
+      <button data-view="stats">Статистика</button>
+      <button data-view="settings">Налаштування</button>
+    </nav>
+    <main id="view"></main>
+
+    <section id="player" hidden>
+      <video id="video" preload="auto"></video>
+      <div class="drag" data-tauri-drag-region></div>
+      <div class="top ui">
+        <button id="p-back" title="Назад (Esc)">&#x2190;</button>
+        <div id="p-title"></div>
+        <button id="p-pip" title="Плаваюче вікно (P)">Плаваюче вікно</button>
+      </div>
+      <button id="p-skip" class="float primary" hidden></button>
+      <div id="p-next" class="float card" hidden>
+        <div>Наступна серія через <b id="p-count">8</b> с</div>
+        <div class="row"><button id="p-next-now" class="primary">Увімкнути</button><button id="p-next-cancel">Скасувати</button></div>
+      </div>
+      <div class="bottom ui">
+        <input id="p-seek" type="range" min="0" max="1000" value="0">
+        <div class="row">
+          <button id="p-play" class="primary">&#x25B6;</button>
+          <button id="p-prev" title="Попередня серія">&#x23EE;</button>
+          <button id="p-nextep" title="Наступна серія (N)">&#x23ED;</button>
+          <button id="p-85" title="Пропустити 85 с (S)">+85 с</button>
+          <span id="p-time">0:00 / 0:00</span>
+          <span class="grow"></span>
+          <input id="p-volume" type="range" min="0" max="100" title="Гучність">
+          <select id="p-audio" title="Озвучка" hidden></select>
+          <select id="p-quality" title="Якість" hidden></select>
+          <select id="p-subs" title="Субтитри"></select>
+          <select id="p-speed" title="Швидкість">
+            <option value="0.75">0.75×</option><option value="1" selected>1×</option>
+            <option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="2">2×</option>
+          </select>
+          <select id="p-sleep" title="Таймер сну">
+            <option value="">Таймер сну</option><option value="episode">Після серії</option>
+            <option value="30">30 хв</option><option value="60">60 хв</option>
+          </select>
+          <label class="pip-only">Прозорість <input id="p-opacity" type="range" min="25" max="100" value="100"></label>
+          <button id="p-lock" class="pip-only" title="Ctrl+Alt+X">Клік-крізь</button>
+          <button id="p-shot" title="Скріншот кадру (C)">Кадр</button>
+          <button id="p-full" title="Повний екран (F)">&#x26F6;</button>
+        </div>
+      </div>
+    </section>
+    <div id="toast"></div>
+  </div>
+  <script src="vendor/hls.min.js"></script>
+<script src="vendor/dash.min.js"></script>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

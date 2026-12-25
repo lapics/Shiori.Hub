@@ -1,0 +1,54 @@
+{
+  "productName": "Shiori.Hub",
+  "version": "0.1.0",
+  "identifier": "local.animehub.app",
+  "build": { "frontendDist": "../ui" },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [
+      {
+        "label": "main", "create": false,
+        "url": "index.html",
+        "title": "Shiori.Hub",
+        "width": 1180,
+        "height": 760,
+        "minWidth": 320,
+        "minHeight": 180,
+        "center": true,
+        "decorations": false,
+        "transparent": true,
+        "shadow": true,
+        "dragDropEnabled": false,
+        "additionalBrowserArgs": "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --enable-blink-features=AudioVideoTracks --autoplay-policy=no-user-gesture-required"
+      },
+      {
+        "label": "widget", "create": false,
+        "url": "widget.html",
+        "title": "Shiori.Hub — віджет",
+        "width": 340,
+        "height": 212,
+        "resizable": false,
+        "decorations": false,
+        "transparent": true,
+        "shadow": true,
+        "skipTaskbar": true,
+        "alwaysOnBottom": true,
+        "maximizable": false,
+        "visible": false,
+        "windowEffects": { "effects": ["acrylic"] },
+        "additionalBrowserArgs": "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --enable-blink-features=AudioVideoTracks --autoplay-policy=no-user-gesture-required"
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https: data: asset: http://asset.localhost; media-src 'self' https: http: blob: asset: http://asset.localhost; connect-src 'self' ipc: http://ipc.localhost https: http:",
+      "dangerousDisableAssetCspModification": ["style-src"],
+      "assetProtocol": { "enable": true, "scope": [] }
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis"],
+    "icon": ["icons/icon.ico"],
+    "resources": ["resources/sidecar/**/*"]
+  }
+}

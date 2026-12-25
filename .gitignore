@@ -1,0 +1,15 @@
+# build output
+src-tauri/target/
+src-tauri/gen/
+dist/
+/resources/
+*.exe
+*.zip
+
+# bundled Python: restored by setup.ps1, only our script is versioned
+src-tauri/resources/sidecar/*
+!src-tauri/resources/sidecar/sidecar.py
+__pycache__/
+
+# promo materials stay local
+promo/

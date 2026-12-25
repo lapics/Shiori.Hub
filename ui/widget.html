@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8">
+  <title>Shiori.Hub — віджет</title>
+  <link rel="stylesheet" href="app.css">
+  <style>
+    #w { padding: 14px; display: flex; flex-direction: column; gap: 10px; overflow: hidden; }
+    #w .now { display: flex; gap: 12px; min-height: 0; flex: 1; align-items: stretch; }
+    #w .poster { width: 74px; height: 108px; flex: none; }
+    #w .empty { display: grid; place-items: center; }
+    #w .empty .figure { height: 76%; }
+    #w .info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
+    #w b { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.3; }
+    #w .info button { margin-top: auto; }
+    #w .foot { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); cursor: pointer; border-top: 1px solid var(--line); padding-top: 9px; }
+    #w .foot strong { color: var(--text); }
+
+    #w.slim { padding: 10px; }
+    #w.slim .now { align-items: center; }
+    #w.slim .poster { width: 42px; height: 62px; }
+    #w.slim b { -webkit-line-clamp: 1; }
+    #w.slim .info { gap: 2px; }
+    #w.slim button { width: 42px; height: 42px; border-radius: 50%; padding: 0; flex: none; }
+
+    #w.poster { padding: 10px; }
+    #w.poster > .poster { width: 100%; height: auto; flex: 1; min-height: 0; }
+    #w.poster .info { flex: none; }
+    #w.poster b { -webkit-line-clamp: 1; }
+
+    #w.stats .numbers { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); cursor: pointer; }
+    #w.stats .numbers strong { display: block; font: 600 24px var(--font-head); color: var(--text); }
+    #w.stats .heat { grid-template-rows: repeat(7, 9px); grid-auto-columns: 14px; justify-content: space-between; overflow: hidden; padding: 0; }
+    #w.stats button { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  </style>
+</head>
+<body>
+  <div id="w" data-tauri-drag-region></div>
+  <script type="module" src="js/widget.js"></script>
+</body>
+</html>

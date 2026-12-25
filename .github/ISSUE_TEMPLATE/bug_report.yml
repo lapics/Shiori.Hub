@@ -1,0 +1,19 @@
+name: Ошибка
+description: Что-то не работает
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: Что произошло
+      description: Что вы делали и что увидели вместо ожидаемого.
+    validations:
+      required: true
+  - type: input
+    id: title
+    attributes:
+      label: Аниме, серия, озвучка
+  - type: input
+    id: windows
+    attributes:
+      label: Версия Windows и Shiori.Hub
