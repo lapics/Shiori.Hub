@@ -52,7 +52,8 @@ fn ensure_started(app: &AppHandle) -> Result<u16, String> {
     }
 
     let mut cmd = Command::new(&py);
-    cmd.arg(&script)
+    cmd.arg("-B")
+        .arg(&script)
         .current_dir(&dir)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())

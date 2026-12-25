@@ -60,9 +60,14 @@
 
 ## Установка
 
-1. Скачайте `Shiori.Hub-portable.zip` из [последнего релиза](https://github.com/petsuh10-design/Shiori.Hub/releases/latest).
-2. Распакуйте архив **целиком**: папка `resources` должна лежать рядом с программой.
-3. Запустите `Shiori.Hub.exe`. Python и другие программы ставить не нужно.
+Скачайте из [последнего релиза](https://github.com/petsuh10-design/Shiori.Hub/releases/latest) один из файлов:
+
+| Файл | Что это |
+| --- | --- |
+| `Shiori.Hub-setup.exe` | обычный установщик: ярлык, удаление через параметры Windows, права администратора не нужны |
+| `Shiori.Hub-portable.zip` | без установки: распакуйте **целиком** и запустите `Shiori.Hub.exe` |
+
+Python и другие программы ставить не нужно.
 
 Программа не подписана сертификатом, поэтому SmartScreen может спросить подтверждение: нажмите **Подробнее**, затем **Выполнить в любом случае**.
 
@@ -110,7 +115,8 @@
 ```powershell
 .\setup.ps1                # встроенный Python для онлайн-функций
 cd src-tauri
-cargo build --release
+cargo build --release      # программа
+cargo tauri build          # установщик (нужен tauri-cli)
 ```
 
 ## Связь

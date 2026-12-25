@@ -1,5 +1,6 @@
 {
   "productName": "Shiori.Hub",
+  "mainBinaryName": "Shiori.Hub",
   "version": "0.1.0",
   "identifier": "local.animehub.app",
   "build": { "frontendDist": "../ui" },
@@ -49,6 +50,14 @@
     "active": true,
     "targets": ["nsis"],
     "icon": ["icons/icon.ico"],
-    "resources": ["resources/sidecar/**/*"]
+    "resources": ["resources/sidecar/**/*"],
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser",
+        "languages": ["Russian", "Ukrainian", "English"],
+        "displayLanguageSelector": true,
+        "installerIcon": "icons/icon.ico"
+      }
+    }
   }
 }
