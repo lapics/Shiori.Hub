@@ -10,14 +10,14 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/petsuh10-design/Shiori.Hub/releases/latest"><img src="https://img.shields.io/github/v/release/petsuh10-design/Shiori.Hub?color=e76f5f&label=%D1%80%D0%B5%D0%BB%D0%B8%D0%B7" alt="Последний релиз"></a>
-  <a href="https://github.com/petsuh10-design/Shiori.Hub/releases"><img src="https://img.shields.io/github/downloads/petsuh10-design/Shiori.Hub/total?color=e76f5f&label=%D0%B7%D0%B0%D0%B3%D1%80%D1%83%D0%B7%D0%BA%D0%B8" alt="Загрузки"></a>
+  <a href="https://github.com/lapics/Shiori.Hub/releases/latest"><img src="https://img.shields.io/github/v/release/lapics/Shiori.Hub?color=e76f5f&label=%D1%80%D0%B5%D0%BB%D0%B8%D0%B7" alt="Последний релиз"></a>
+  <a href="https://github.com/lapics/Shiori.Hub/releases"><img src="https://img.shields.io/github/downloads/lapics/Shiori.Hub/total?color=e76f5f&label=%D0%B7%D0%B0%D0%B3%D1%80%D1%83%D0%B7%D0%BA%D0%B8" alt="Загрузки"></a>
   <img src="https://img.shields.io/badge/%D0%BF%D0%BB%D0%B0%D1%82%D1%84%D0%BE%D1%80%D0%BC%D0%B0-Windows%2011-555" alt="Windows 11">
   <img src="https://img.shields.io/badge/Tauri-2-555" alt="Tauri 2">
 </p>
 
 <p align="center">
-  <a href="https://github.com/petsuh10-design/Shiori.Hub/releases/latest"><b>Скачать</b></a>
+  <a href="https://github.com/lapics/Shiori.Hub/releases/latest"><b>Скачать</b></a>
 </p>
 
 <p align="center">
@@ -60,7 +60,7 @@
 
 ## Установка
 
-Скачайте из [последнего релиза](https://github.com/petsuh10-design/Shiori.Hub/releases/latest) один из файлов:
+Скачайте из [последнего релиза](https://github.com/lapics/Shiori.Hub/releases/latest) один из файлов:
 
 | Файл | Что это |
 | --- | --- |
@@ -121,7 +121,7 @@ cargo tauri build          # установщик (нужен tauri-cli)
 
 ## Связь
 
-Вопросы и идеи: откройте [issue](https://github.com/petsuh10-design/Shiori.Hub/issues).
+Вопросы и идеи: откройте [issue](https://github.com/lapics/Shiori.Hub/issues).
 
 Telegram: [@LapicsHgt](https://t.me/LapicsHgt)
 
