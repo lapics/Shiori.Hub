@@ -3,7 +3,7 @@ import { invoke, now } from './core.js';
 import { tr } from './i18n.js';
 
 /** Application ID from discord.com/developers; its name is what Discord shows. Empty = feature off. */
-export const CLIENT_ID = '';
+export const CLIENT_ID = '1586529493428867205';
 
 let timer = 0;
 
