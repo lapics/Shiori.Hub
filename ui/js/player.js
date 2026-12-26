@@ -106,7 +106,7 @@ function startHls(src) {
     v.play().catch(() => {});
   });
   hls.on(Hls.Events.AUDIO_TRACKS_UPDATED, loadAudioMenu);
-  hls.on(Hls.Events.MANIFEST_PARSED, loadQualityMenu);
+  hls.on(Hls.Events.MANIFEST_PARSED, () => { keepQuality(); loadQualityMenu(); });
   hls.on(Hls.Events.LEVEL_SWITCHED, loadQualityMenu);
   hls.on(Hls.Events.SUBTITLE_TRACKS_UPDATED, (_, { subtitleTracks }) => {
     const sel = $('#p-subs');
@@ -135,7 +135,7 @@ function startDash(src) {
     v.src = src;
     v.play().catch(() => {});
   });
-  dash.on(dashjs.MediaPlayer.events.STREAM_INITIALIZED, loadQualityMenu);
+  dash.on(dashjs.MediaPlayer.events.STREAM_INITIALIZED, () => { keepQuality(); loadQualityMenu(); });
   dash.on(dashjs.MediaPlayer.events.QUALITY_CHANGE_RENDERED, loadQualityMenu);
   dash.initialize(v, src, true);
 }
@@ -352,6 +352,25 @@ function loadAudioMenu() {
   loadQualityMenu();
 }
 
+// The picked height (0 = auto) outlives the episode and the app.
+function rememberQuality(height) {
+  settings.quality = height;
+  setSetting('quality', height);
+}
+
+/** Applies the remembered quality to a stream that has just loaded: the closest height it has. */
+function keepQuality() {
+  const want = settings.quality;
+  if (!want) return;
+  const list = hls ? hls.levels : dash?.getBitrateInfoListFor('video') ?? [];
+  if (list.length < 2) return;
+  const gap = (l) => Math.abs((l.height || 0) - want);
+  const i = list.reduce((best, l, n) => (gap(l) < gap(list[best]) ? n : best), 0);
+  if (hls) { hls.currentLevel = i; return; }
+  dash.updateSettings({ streaming: { abr: { autoSwitchBitrate: { video: false } } } });
+  dash.setQualityFor('video', i);
+}
+
 /** Quality selector for HLS and DASH; hidden for plain files or when only one rung exists. */
 function loadQualityMenu() {
   const sel = $('#p-quality');
@@ -364,7 +383,11 @@ function loadQualityMenu() {
       ...levels.map((l, i) => new Option(`${l.height || Math.round(l.bitrate / 1000) + 'k'}p`, String(i))),
     );
     sel.value = hls.autoLevelEnabled ? '-1' : String(hls.currentLevel);
-    sel.onchange = () => { hls.currentLevel = Number(sel.value); };
+    sel.onchange = () => {
+      const i = Number(sel.value);
+      hls.currentLevel = i;
+      rememberQuality(i < 0 ? 0 : levels[i].height || 0);
+    };
     return;
   }
   if (dash) {
@@ -380,6 +403,7 @@ function loadQualityMenu() {
     sel.value = auto ? '-1' : String(current);
     sel.onchange = () => {
       const i = Number(sel.value);
+      rememberQuality(i < 0 ? 0 : list[i].height || 0);
       if (i < 0) {
         dash.updateSettings({ streaming: { abr: { autoSwitchBitrate: { video: true } } } });
       } else {
