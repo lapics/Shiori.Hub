@@ -1,5 +1,6 @@
 // Player: playback, progress, watch-time tracking, skips, subtitles, window modes.
 import { $, q, one, invoke, fileUrl, emit, appWindow, clock, dayKey, now, getSettings, setSetting } from './core.js';
+import { presence } from './discord.js';
 import { skipTimes } from './api.js';
 import { parseSubs } from './subs.js';
 import { localize } from './names.js';
@@ -35,6 +36,11 @@ export function toast(text) {
 
 export const isOpen = () => !box.hidden;
 
+function share() {
+  if (!cur?.name) return;
+  presence({ name: cur.name, num: cur.ep.num, cover: cur.title.cover, position: v.currentTime, duration: v.duration || 0, paused: v.paused }, settings.discord);
+}
+
 export function configure(s) {
   settings = s;
   $('#p-85').textContent = `+${s.skipSeconds} с`;
@@ -68,6 +74,7 @@ export async function open(titleId, num, closed, override) {
   box.hidden = false;
   app.classList.add('playing');
   const shown = (await localize([{ ...title }]))[0];
+  cur.name = shown.name;
   $('#p-title').textContent = `${shown.name} — серія ${num}`;
   $('#p-skip').hidden = true;
 
@@ -223,6 +230,7 @@ setInterval(() => {
 }, 500);
 
 v.addEventListener('pause', () => flush());
+for (const event of ['playing', 'pause', 'seeked']) v.addEventListener(event, () => share());
 v.addEventListener('seeked', () => flush());
 window.addEventListener('beforeunload', () => { flush(); });
 
@@ -450,6 +458,7 @@ export function lockChanged(on) {
 }
 
 export async function close() {
+  presence(null);
   await flush();
   stopCountdown();
   await setMode('window');

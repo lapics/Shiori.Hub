@@ -107,3 +107,24 @@ export async function searchFrame(blob) {
     .filter((r) => !r.anilist.isAdult)
     .map((r) => ({ id: r.anilist.id, mal_id: r.anilist.idMal, name: r.anilist.title.english || r.anilist.title.romaji, titles: [r.anilist.title.english, r.anilist.title.romaji], episode: r.episode, at: r.from, similarity: r.similarity, image: r.image }));
 }
+
+/** Episodes of the given titles (AniList ids) that air between two moments, earliest first. */
+export async function airing(ids, from, to) {
+  const out = [];
+  for (let page = 1; ids.length && page <= 5; page++) {
+    const res = await fetch('https://graphql.anilist.co', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({
+        query: `query($ids: [Int], $from: Int, $to: Int, $page: Int) { Page(page: $page, perPage: 50) { pageInfo { hasNextPage }
+          airingSchedules(mediaId_in: $ids, airingAt_greater: $from, airingAt_lesser: $to, sort: TIME) { mediaId episode airingAt } } }`,
+        variables: { ids, from, to, page },
+      }),
+    });
+    if (!res.ok) throw new Error(res.status === 429 ? 'Забагато запитів, зачекайте хвилину' : `AniList: помилка ${res.status}`);
+    const data = (await res.json()).data.Page;
+    out.push(...data.airingSchedules);
+    if (!data.pageInfo.hasNextPage) break;
+  }
+  return out;
+}

@@ -4,6 +4,7 @@ import { DEFAULTS, THEMES, FONTS, DESIGNS } from './theme.js';
 import { SCENES } from './backgrounds.js';
 import { rankFor } from './profile.js';
 import { tr } from './i18n.js';
+import { CLIENT_ID } from './discord.js';
 import { ACTIONS, DEFAULT_KEYS, DEFAULT_HOTKEYS, keyName } from './keys.js';
 
 const TABS = { look: 'Вигляд', background: 'Фон', profile: 'Профіль', widget: 'Віджет', playback: 'Перегляд', keys: 'Клавіші', system: 'Система' };
@@ -98,6 +99,7 @@ const PAGES = {
     ${row('Таймер перед наступною', range('countdown', s, 3, 20, 1, ' с'))}
     ${row('Крок перемотки', select('seekStep', s, [[5, '5 с'], [10, '10 с'], [15, '15 с'], [30, '30 с']]))}
     ${row('Швидкість за замовчуванням', select('speed', s, [[0.75, '0.75×'], [1, '1×'], [1.25, '1.25×'], [1.5, '1.5×'], [2, '2×']]))}
+    ${CLIENT_ID ? `<h2>Discord</h2>${row('Показувати, що я дивлюся', toggle('discord', s), 'Назва та номер серії у вашому статусі')}` : ''}
     <h2>Субтитри</h2>
     ${row('Розмір', range('subSize', s, 60, 200, 10, '%'))}
     ${row('Темна підкладка', range('subBack', s, 0, 100, 5, '%'))}`,
@@ -110,6 +112,7 @@ const PAGES = {
     <div class="row" style="margin-top:14px"><button data-clear="keys,hotkeys">Повернути стандартні</button></div>`,
 
   system: async () => `
+    ${row('Оновлення', '<button id="check-update">Перевірити</button>')}
     ${row('Запускати разом із Windows', `<input type="checkbox" class="switch" id="autostart" ${await window.__TAURI__.autostart.isEnabled() ? 'checked' : ''}>`)}
     ${row('Резервна копія профілю', '<button id="backup">Зберегти копію</button>', 'Списки, статистика й налаштування одним файлом')}
     ${row('Скинути вигляд', '<button id="reset">Скинути</button>', 'Тайтли та статистика залишаться')}`,
@@ -192,6 +195,7 @@ export async function settingsView(page, tab, ctx) {
   if (tab === 'system') {
     const autostart = window.__TAURI__.autostart;
     $('#autostart', page).onchange = (e) => (e.target.checked ? autostart.enable() : autostart.disable());
+    $('#check-update', page).onclick = () => ctx.checkUpdate();
     $('#backup', page).onclick = async () => {
       const path = await window.__TAURI__.dialog.save({ defaultPath: 'shiori-backup.db', filters: [{ name: tr('База'), extensions: ['db'] }] });
       if (!path) return;

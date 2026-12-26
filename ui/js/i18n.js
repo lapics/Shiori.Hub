@@ -1,6 +1,17 @@
 // Interface languages. The code is written in Ukrainian; this file translates what appears on screen.
 // Each entry: [Ukrainian, English, Russian]. {} stands for a changing part.
 const TEXT = [
+  // updates, calendar, Discord
+  ['Оновити', 'Update', 'Обновить'], ['Пізніше', 'Later', 'Позже'], ['Завантажити', 'Download', 'Скачать'],
+  ['Доступна версія {}', 'Version {} is available', 'Доступна версия {}'], ['У вас остання версія', 'You have the latest version', 'У вас последняя версия'],
+  ['Оновлення', 'Updates', 'Обновления'], ['Перевірити', 'Check', 'Проверить'],
+  ['Не вдалося перевірити оновлення: {}', 'Could not check for updates: {}', 'Не удалось проверить обновления: {}'],
+  ['Не вдалося оновити: {}', 'Update failed: {}', 'Не удалось обновить: {}'],
+  ['Календар', 'Calendar', 'Календарь'], ['Сьогодні', 'Today', 'Сегодня'], ['Завтра', 'Tomorrow', 'Завтра'],
+  ['Виходи на тиждень для тайтлів із «Дивлюсь», «В планах» та улюблених. Час — показ у Японії за вашим годинником, озвучка з’являється пізніше.', 'This week for your Watching, Planned and favourite titles. Times are the Japanese broadcast on your clock; dubs come later.', 'Выходы на неделю для тайтлов из «Смотрю», «В планах» и любимых. Время — показ в Японии по вашим часам, озвучка появляется позже.'],
+  ['Цього тижня з ваших списків нічого не виходить. Додайте онгоїнг із каталогу.', 'Nothing from your lists airs this week. Add an ongoing title from the catalog.', 'На этой неделе из ваших списков ничего не выходит. Добавьте онгоинг из каталога.'],
+  ['Серія {} · {}', 'Episode {} · {}', 'Серия {} · {}'], ['пауза', 'paused', 'пауза'],
+  ['Показувати, що я дивлюся', 'Show what I am watching', 'Показывать, что я смотрю'], ['Назва та номер серії у вашому статусі', 'Title and episode number in your status', 'Название и номер серии в вашем статусе'],
   // navigation and home
   ['Головна', 'Home', 'Главная'], ['Каталог', 'Catalog', 'Каталог'], ['Мої списки', 'My lists', 'Мои списки'],
   ['Статистика', 'Statistics', 'Статистика'], ['Налаштування', 'Settings', 'Настройки'],

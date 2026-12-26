@@ -200,6 +200,8 @@ body:has(#app.pip) #app { background: transparent; }
 
 #toast { position: fixed; left: 50%; bottom: 130px; transform: translateX(-50%); background: var(--solid); border: 1px solid var(--line); border-radius: var(--r); padding: 10px 18px; z-index: 20; opacity: 0; pointer-events: none; transition: opacity .2s; max-width: 90%; text-align: center; }
 #toast.show { opacity: 1; }
+#update { position: fixed; right: 18px; bottom: 18px; z-index: 5; display: flex; gap: 10px; align-items: center; background: var(--solid); border-color: var(--accent); }
+#update[hidden], body:has(#app.playing) #update { display: none; }
 
 /* Online source panel on the title page. */
 .online-panel { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }

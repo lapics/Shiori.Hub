@@ -322,8 +322,41 @@ const VIEWS = {
     openTiles(page);
   },
 
+  async calendar(page) {
+    const mine = await q(`SELECT * FROM titles WHERE anilist_id IS NOT NULL AND (list IN ('watching', 'planned') OR favorite = 1)`);
+    await localize(mine);
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const from = Math.floor(today / 1000);
+    let list;
+    try { list = await api.airing(mine.map((t) => t.anilist_id), from - 1, from + 7 * 86400); } catch (e) {
+      page.innerHTML = `<h1>Календар</h1><p class="muted">${esc(navigator.onLine ? e.message : 'Немає з’єднання')}</p>`;
+      return;
+    }
+    const byId = new Map(mine.map((t) => [t.anilist_id, t]));
+    const days = new Map();
+    for (const item of list) {
+      const key = dayKey(new Date(item.airingAt * 1000));
+      if (!days.has(key)) days.set(key, []);
+      days.get(key).push(item);
+    }
+    const heading = (at) => {
+      const date = new Date(at * 1000);
+      const ahead = Math.round((new Date(date).setHours(0, 0, 0, 0) - today) / 86400000);
+      if (ahead < 2) return `<h2>${ahead ? 'Завтра' : 'Сьогодні'}</h2>`;
+      const name = date.toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long' });
+      return `<h2 data-raw>${esc(name[0].toUpperCase() + name.slice(1))}</h2>`;
+    };
+    const time = (at) => new Date(at * 1000).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' });
+    page.innerHTML = `<h1>Календар</h1><p class="muted">Виходи на тиждень для тайтлів із «Дивлюсь», «В планах» та улюблених. Час — показ у Японії за вашим годинником, озвучка з’являється пізніше.</p>
+      ${list.length ? [...days.values()].map((items) => `${heading(items[0].airingAt)}<div class="grid">${items.map((i) =>
+        tile(byId.get(i.mediaId), `Серія ${i.episode} · ${time(i.airingAt)}`)).join('')}</div>`).join('')
+        : '<span class="muted">Цього тижня з ваших списків нічого не виходить. Додайте онгоїнг із каталогу.</span>'}`;
+    openTiles(page);
+  },
+
   async settings(page, tab = 'look') {
-    await settingsView(page, tab, { open: (next) => show('settings', next), changed: applySettings, toast });
+    await settingsView(page, tab, { open: (next) => show('settings', next), changed: applySettings, toast, checkUpdate: () => checkUpdate(true) });
   },
 };
 
@@ -355,6 +388,37 @@ async function findTitles(text) {
   const { lang } = await getSettings();
   const ids = await invoke('search_names', { text, lang });
   return ids.length ? api.byMalIds(ids) : api.search(text, browse.page);
+}
+
+/** Looks for a newer release; `manual` also reports when there is none. */
+async function checkUpdate(manual) {
+  let info;
+  try { info = await invoke('check_update'); } catch (e) {
+    if (manual) toast(`Не вдалося перевірити оновлення: ${e}`);
+    return;
+  }
+  if (!info.newer) {
+    if (manual) toast('У вас остання версія');
+    return;
+  }
+  const card = $('#update');
+  const [install, later] = $$('button', card);
+  $('span', card).textContent = `Доступна версія ${info.version}`;
+  install.textContent = info.installed ? 'Оновити' : 'Завантажити';
+  install.onclick = async () => {
+    install.disabled = true;
+    install.textContent = 'Завантаження…';
+    try {
+      await player.close();
+      await invoke('install_update');
+    } catch (e) {
+      toast(`Не вдалося оновити: ${e}`);
+    }
+    install.disabled = false;
+    install.textContent = info.installed ? 'Оновити' : 'Завантажити';
+  };
+  later.onclick = () => { card.hidden = true; };
+  card.hidden = false;
 }
 
 $$('#design-switch button').forEach((b) => {
@@ -389,3 +453,6 @@ listen('action', (e) => {
 
 await applySettings(null);
 await show('home');
+checkUpdate(false);
+// The app lives in the tray for days.
+setInterval(() => checkUpdate(false), 6 * 3600 * 1000);
