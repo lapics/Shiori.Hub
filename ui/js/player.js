@@ -25,13 +25,24 @@ let hls = null;          // hls.js instance while it plays a stream
 let dash = null;         // dash.js instance while it plays a DASH stream
 let dub = null;          // { name, lang } last chosen, kept for the next episode
 let stream = null;       // if set, play this URL + kind instead of ep.src (online)
+let request = 0;         // number of the newest open(); older ones give up
+let wanted = null;       // "title:episode" still loading
 
-export function toast(text) {
+/** A sticky message stays until the next one or until loading ends. */
+export function toast(text, sticky = false) {
   const t = $('#toast');
   t.textContent = text;
   t.classList.add('show');
+  t.sticky = sticky;
   clearTimeout(t.timer);
-  t.timer = setTimeout(() => t.classList.remove('show'), 2600);
+  if (!sticky) t.timer = setTimeout(() => t.classList.remove('show'), 2600);
+}
+
+function loaded() {
+  wanted = null;
+  const t = $('#toast');
+  if (t.sticky) t.classList.remove('show');
+  t.sticky = false;
 }
 
 export const isOpen = () => !box.hidden;
@@ -46,8 +57,22 @@ export function configure(s) {
   $('#p-85').textContent = `+${s.skipSeconds} с`;
 }
 
+/** Only the latest choice wins: a slow earlier episode must not replace it. */
 export async function open(titleId, num, closed, override) {
+  const key = `${titleId}:${num}`;
+  if (wanted === key) return;   // already on its way
+  const id = ++request;
+  wanted = key;
+  try {
+    await load(() => id !== request, titleId, num, closed, override);
+  } finally {
+    if (id === request) loaded();
+  }
+}
+
+async function load(stale, titleId, num, closed, override) {
   await flush();
+  if (stale()) return;
   stopCountdown();
   configure(await getSettings());
   if (box.hidden) $('#p-speed').value = settings.speed;
@@ -55,9 +80,10 @@ export async function open(titleId, num, closed, override) {
   const title = await one('SELECT * FROM titles WHERE id = ?', titleId);
   // No local file: play it online.
   if (!override && title.mal_id && !(await one('SELECT src FROM episodes WHERE title_id = ? AND num = ?', titleId, num))?.src) {
-    toast('Шукаю…');
-    try { override = await online.stream(title, num); } catch (e) { return toast(`Не вдалося отримати потік: ${e.message || e}`); }
+    toast('Шукаю…', true);
+    try { override = await online.stream(title, num); } catch (e) { return stale() || toast(`Не вдалося отримати потік: ${e.message || e}`); }
   }
+  if (stale()) return;
   // Online source: there may be no row yet; keep the stats going by inserting a stub.
   if (override) await q('INSERT OR IGNORE INTO episodes(title_id, num) VALUES (?, ?)', titleId, num);
   const eps = await q(
@@ -69,18 +95,23 @@ export async function open(titleId, num, closed, override) {
   if (!ep) return toast('Для цієї серії немає файлу. Додайте теку або посилання.');
   if (!override && !ep.src) return toast('Для цієї серії немає файлу. Додайте теку або посилання.');
 
+  const shown = (await localize([{ ...title }]))[0];
+  const url = override?.url ?? ep.src;
+  const local = !override && !/^https?:/i.test(url);
+  if (local) await invoke('allow_media', { path: url });
+  // The previous episode kept playing meanwhile: save where it got to.
+  await flush();
+  if (stale()) return;
+
+  stopCountdown();
   stream = override || null;
   cur = { title, ep, eps, session: null, skips: [], marked: !!ep.watched, nextShown: false };
   box.hidden = false;
   app.classList.add('playing');
-  const shown = (await localize([{ ...title }]))[0];
   cur.name = shown.name;
   $('#p-title').textContent = `${shown.name} — серія ${num}`;
   $('#p-skip').hidden = true;
 
-  const url = stream?.url ?? ep.src;
-  const local = !stream && !/^https?:/i.test(url);
-  if (local) await invoke('allow_media', { path: url });
   stopHls();
   stopDash();
   // Frames can only be saved from a CORS source; the error handler retries without it.
@@ -458,6 +489,8 @@ export function lockChanged(on) {
 }
 
 export async function close() {
+  request++;
+  loaded();
   presence(null);
   await flush();
   stopCountdown();
