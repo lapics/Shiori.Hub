@@ -1,0 +1,68 @@
+# Publishes a release when the version in tauri.conf.json changes.
+name: release
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - src-tauri/tauri.conf.json
+      - .github/workflows/release.yml
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Read version
+        id: version
+        shell: pwsh
+        run: |
+          $v = (Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
+          gh release view "v$v" *> $null
+          $new = if ($LASTEXITCODE) { 'true' } else { 'false' }
+          "version=$v" >> $env:GITHUB_OUTPUT
+          "new=$new" >> $env:GITHUB_OUTPUT
+          exit 0
+
+      - uses: actions/setup-python@v5
+        if: steps.version.outputs.new == 'true'
+        with:
+          python-version: '3.12'
+
+      - name: Bundled Python
+        if: steps.version.outputs.new == 'true'
+        shell: pwsh
+        run: ./setup.ps1
+
+      - name: Tests
+        if: steps.version.outputs.new == 'true'
+        working-directory: src-tauri
+        run: cargo test --release --locked
+
+      - name: Build
+        if: steps.version.outputs.new == 'true'
+        working-directory: src-tauri
+        run: npx --yes @tauri-apps/cli@2 build
+
+      - name: Package and publish
+        if: steps.version.outputs.new == 'true'
+        shell: pwsh
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          New-Item -ItemType Directory dist, stage/resources | Out-Null
+          Copy-Item src-tauri/target/release/bundle/nsis/*-setup.exe dist/Shiori.Hub-setup.exe
+          Copy-Item src-tauri/target/release/Shiori.Hub.exe stage/
+          Copy-Item src-tauri/resources/sidecar stage/resources/ -Recurse
+          Compress-Archive stage/* dist/Shiori.Hub-portable.zip
+          gh release create "v$env:VERSION" dist/Shiori.Hub-setup.exe dist/Shiori.Hub-portable.zip `
+              --target $env:GITHUB_SHA --title "Shiori.Hub $env:VERSION" --notes-file docs/release-notes.md
+          if ($LASTEXITCODE) { throw "release failed" }
