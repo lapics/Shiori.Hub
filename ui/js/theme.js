@@ -1,7 +1,7 @@
 // Appearance: defaults, presets and turning saved settings into CSS. Shared by the hub and the widget.
 export const DEFAULTS = {
   // playback
-  autoSkip: false, autoSkipEd: false, autoNext: true, discord: true, countdown: 8, skipSeconds: 85, seekStep: 10, speed: 1,
+  autoSkip: false, autoSkipEd: false, autoNext: true, discord: true, skipFiller: false, franchiseOpen: false, countdown: 8, skipSeconds: 85, seekStep: 10, speed: 1,
   volume: 80, opacity: 100, subSize: 100, subBack: 55,
   // look
   lang: 'uk', looks: null,

@@ -1,6 +1,8 @@
 // Player: playback, progress, watch-time tracking, skips, subtitles, window modes.
 import { $, q, one, invoke, fileUrl, emit, appWindow, clock, dayKey, now, getSettings, setSetting } from './core.js';
 import { presence } from './discord.js';
+import * as fillers from './fillers.js';
+import { franchise, sequel } from './franchise.js';
 import { skipTimes } from './api.js';
 import { parseSubs } from './subs.js';
 import { localize } from './names.js';
@@ -46,6 +48,13 @@ function loaded() {
 }
 
 export const isOpen = () => !box.hidden;
+
+/** What is on screen, in terms another computer understands. */
+export const current = () => (cur && !box.hidden && cur.title.anilist_id
+  ? { anilist: cur.title.anilist_id, num: cur.ep.num, position: v.currentTime, paused: v.paused } : null);
+
+let openPart = null;   // shows the page of another part of the franchise
+export const onPart = (fn) => { openPart = fn; };
 
 function share() {
   if (!cur?.name) return;
@@ -104,11 +113,13 @@ async function load(stale, titleId, num, closed, override) {
   if (stale()) return;
 
   stopCountdown();
+  $('#p-sequel').hidden = true;
   stream = override || null;
   cur = { title, ep, eps, session: null, skips: [], marked: !!ep.watched, nextShown: false };
   box.hidden = false;
   app.classList.add('playing');
   cur.name = shown.name;
+  extras(cur);
   $('#p-title').textContent = `${shown.name} — серія ${num}`;
   $('#p-skip').hidden = true;
 
@@ -135,7 +146,8 @@ async function load(stale, titleId, num, closed, override) {
 /** hls.js switches dubs at once; the engine built into WebView2 first plays out its old buffer. */
 function startHls(src) {
   const { Hls } = window;
-  hls = new Hls({ enableWorker: false, audioPreference: dub ?? undefined });
+  // Minutes of video are fetched ahead, so a short drop of the connection goes unnoticed.
+  hls = new Hls({ enableWorker: false, audioPreference: dub ?? undefined, maxBufferLength: 300, maxMaxBufferLength: 600, maxBufferSize: 120e6, backBufferLength: 60 });
   hls.on(Hls.Events.ERROR, (_, e) => {
     if (!e.fatal) return;
     // Most often the server sends no CORS headers: the built-in engine can still play it.
@@ -165,7 +177,10 @@ function startDash(src) {
   const { dashjs } = window;
   if (!dashjs) { v.src = src; return; }
   dash = dashjs.MediaPlayer().create();
-  dash.updateSettings({ streaming: { abr: { autoSwitchBitrate: { video: true, audio: true } } } });
+  dash.updateSettings({ streaming: {
+    abr: { autoSwitchBitrate: { video: true, audio: true } },
+    buffer: { stableBufferTime: 300, bufferTimeAtTopQuality: 300, bufferTimeAtTopQualityLongForm: 300, bufferToKeep: 60 },
+  } });
   dash.on(dashjs.MediaPlayer.events.ERROR, () => {
     // dash.js may trip on CORS or MSE quirks: fall back to the engine built into WebView2.
     stopDash();
@@ -287,6 +302,17 @@ v.addEventListener('timeupdate', () => {
   if ((v.duration - t <= 10 || inEnding) && !v.paused && !c.nextShown) offerNext();
 });
 
+/** How far the video is loaded beyond the current moment. */
+function showBuffer() {
+  const t = v.currentTime;
+  let end = t;
+  for (let i = 0; i < v.buffered.length; i++) {
+    if (v.buffered.start(i) <= t + 0.5 && v.buffered.end(i) > end) end = v.buffered.end(i);
+  }
+  $('#p-buffer i').style.width = v.duration ? `${(end / v.duration) * 100}%` : '0';
+}
+for (const event of ['progress', 'timeupdate', 'seeked', 'emptied']) v.addEventListener(event, showBuffer);
+
 v.addEventListener('ended', async () => {
   await markWatched();
   await flush();
@@ -295,15 +321,15 @@ v.addEventListener('ended', async () => {
 
 // ---------- next episode ----------
 
-// Online episodes have no rows until played, so their neighbours come from the dub's list.
-const neighbour = (step) => {
+/** The nearest episode in a direction, jumping over fillers when asked to. */
+function neighbour(step) {
   if (!cur) return undefined;
-  if (stream) {
-    const num = stream.episodes[stream.episodes.indexOf(cur.ep.num) + step];
-    return num ? { num } : undefined;
-  }
-  return cur.eps[cur.eps.findIndex((e) => e.num === cur.ep.num) + step];
-};
+  const nums = stream ? stream.episodes : cur.eps.map((e) => e.num);
+  let i = nums.indexOf(cur.ep.num) + step;
+  while (settings.skipFiller && cur.fillers?.has(nums[i])) i += step;
+  return nums[i] ? { num: nums[i] } : undefined;
+}
+
 
 export async function go(step) {
   const target = neighbour(step);
@@ -318,7 +344,8 @@ function offerNext() {
     v.pause();
     return toast('Таймер сну: серію закінчено');
   }
-  if (!settings.autoNext || !neighbour(1)) return;
+  if (!neighbour(1)) return offerSequel();
+  if (!settings.autoNext) return;
   let left = settings.countdown;
   $('#p-count').textContent = left;
   $('#p-next').hidden = false;
@@ -331,6 +358,31 @@ function offerNext() {
       go(1);
     }
   }, 1000);
+}
+
+/** Fillers and the next season; both may come from the network, so playback does not wait. */
+async function extras(current) {
+  const known = stream?.episodes.length ?? current.eps.length;
+  if (Math.max(current.title.total || 0, known) >= fillers.LONG) {
+    await fillers.fillers(current.title);
+    current.fillers = await fillers.skipped(current.title);
+  }
+  if (!current.title.anilist_id) return;
+  try {
+    const next = sequel(await franchise(current.title.anilist_id), current.title.anilist_id);
+    if (next) current.sequel = (await localize([{ ...next }]))[0];
+  } catch (e) { /* offline: no suggestion */ }
+}
+
+function offerSequel() {
+  const { sequel: next, title, ep } = cur;
+  if (!next || (title.total && ep.num < title.total)) return;
+  const card = $('#p-sequel');
+  const [go, later] = card.querySelectorAll('button');
+  card.querySelector('b').textContent = next.name;
+  go.onclick = async () => { card.hidden = true; await close(); openPart?.(next); };
+  later.onclick = () => { card.hidden = true; };
+  card.hidden = false;
 }
 
 function stopCountdown() {
@@ -489,6 +541,7 @@ export function lockChanged(on) {
 }
 
 export async function close() {
+  $('#p-sequel').hidden = true;
   request++;
   loaded();
   presence(null);

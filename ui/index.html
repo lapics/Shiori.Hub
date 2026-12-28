@@ -10,12 +10,27 @@
   <div id="bg"></div>
   <div id="mascot" hidden></div>
   <div id="bubble"></div>
+  <div id="together" class="card" hidden>
+    <div class="row"><b class="grow">Дивитися разом</b><button id="together-close" title="Закрити">&#x2715;</button></div>
+    <div class="out">
+      <p class="muted">Пауза, перемотка та серія будуть спільними. Кожен дивиться зі свого інтернету.</p>
+      <button id="together-create" class="primary">Створити кімнату</button>
+      <div class="row"><input id="together-input" type="text" maxlength="11" placeholder="Код кімнати" class="grow"><button id="together-join">Увійти</button></div>
+    </div>
+    <div class="in" hidden>
+      <p class="muted">Надішліть код другу:</p>
+      <div id="together-code" data-raw></div>
+      <div class="row"><button id="together-copy" class="primary">Скопіювати</button><button id="together-leave">Вийти з кімнати</button></div>
+      <p id="together-count" class="muted"></p>
+    </div>
+  </div>
   <div id="update" class="card" hidden><span></span><button class="primary">Оновити</button><button>Пізніше</button></div>
   <div id="app">
     <header id="titlebar" data-tauri-drag-region>
       <span class="brand" data-tauri-drag-region><span class="figure"></span>SHIORI.HUB</span>
       <div id="design-switch" data-raw><button data-pick-design="classic" title="Shiori.Hub Legacy">Legacy</button><button data-pick-design="shiori" title="Shiori.Hub New">New</button></div>
       <div class="win">
+        <button id="win-together" title="Дивитися разом"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.3"/><path d="M3 19.5c0-3.4 2.6-5.8 6-5.8s6 2.4 6 5.8"/><path d="M15.8 4.9a3.3 3.3 0 0 1 0 6.2"/><path d="M17.6 14.1c2.1.8 3.4 2.8 3.4 5.4"/></svg></button>
         <button id="win-min" title="Згорнути">&#x2013;</button>
         <button id="win-max" title="Розгорнути">&#x25A1;</button>
         <button id="win-close" title="Сховати в трей">&#x2715;</button>
@@ -37,6 +52,7 @@
       <div class="top ui">
         <button id="p-back" title="Назад (Esc)">&#x2190;</button>
         <div id="p-title"></div>
+        <button id="p-together" title="Дивитися разом"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.3"/><path d="M3 19.5c0-3.4 2.6-5.8 6-5.8s6 2.4 6 5.8"/><path d="M15.8 4.9a3.3 3.3 0 0 1 0 6.2"/><path d="M17.6 14.1c2.1.8 3.4 2.8 3.4 5.4"/></svg></button>
         <button id="p-pip" title="Плаваюче вікно (P)">Плаваюче вікно</button>
       </div>
       <button id="p-skip" class="float primary" hidden></button>
@@ -44,7 +60,12 @@
         <div>Наступна серія через <b id="p-count">8</b> с</div>
         <div class="row"><button id="p-next-now" class="primary">Увімкнути</button><button id="p-next-cancel">Скасувати</button></div>
       </div>
+      <div id="p-sequel" class="float card" hidden>
+        <div>Далі у франшизі: <b data-raw></b></div>
+        <div class="row"><button class="primary">Відкрити</button><button>Закрити</button></div>
+      </div>
       <div class="bottom ui">
+        <div id="p-buffer" title="Завантажено наперед"><i></i></div>
         <input id="p-seek" type="range" min="0" max="1000" value="0">
         <div class="row">
           <button id="p-play" class="primary">&#x25B6;</button>

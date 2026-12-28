@@ -1,6 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod discord;
+mod filler;
 mod links;
 mod names;
 mod online;
@@ -48,6 +49,7 @@ CREATE TABLE IF NOT EXISTS sessions(
 CREATE TABLE IF NOT EXISTS completions(
   id INTEGER PRIMARY KEY, title_id INTEGER, num INTEGER, day TEXT, at INTEGER);
 CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT);
+  CREATE TABLE IF NOT EXISTS extra(key TEXT PRIMARY KEY, value TEXT, at INTEGER);
 CREATE TABLE IF NOT EXISTS names(mal_id INTEGER, lang TEXT, name TEXT, at INTEGER, PRIMARY KEY(mal_id, lang));
 ";
 
@@ -286,7 +288,7 @@ fn main() {
             db, scan_folder, allow_media, read_subtitle, save_shot, list_shots, open_shots,
             show_main, set_click_through, set_widget, widget_layout, set_hotkeys, links::link_preview, names::anime_names, names::search_names, set_tray_labels,
             online::online_sources, online::online_resolve, online::online_clip,
-            update::check_update, update::install_update, discord::discord_presence
+            update::check_update, update::install_update, discord::discord_presence, filler::filler_page
         ])
         .setup(|app| {
             let handle = app.handle().clone();

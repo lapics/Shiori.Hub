@@ -13,6 +13,9 @@ import { setLanguage, tr, locale } from './i18n.js';
 import { localize } from './names.js';
 import { applyMascot, greeting } from './profile.js';
 import { DEFAULT_HOTKEYS } from './keys.js';
+import { franchise } from './franchise.js';
+import * as fillers from './fillers.js';
+import * as together from './together.js';
 
 const view = $('#view');
 const toast = player.toast;
@@ -227,7 +230,10 @@ const VIEWS = {
     const count = Math.min(2000, Math.max(t.total || 0, ...eps.map((e) => e.num), ...dubs.map((d) => d.episodes.at(-1))));
     const canPlay = (num) => !!byNum.get(num)?.src || offered.has(num);
     const all = Array.from({ length: count }, (_, i) => i + 1).filter(canPlay);
-    const next = all.find((n) => !byNum.get(n)?.watched) ?? all[0];
+    const s = await getSettings();
+    const marks = count >= fillers.LONG ? await fillers.skipped(t) : new Set();
+    const unwanted = (n) => s.skipFiller && marks.has(n);
+    const next = all.find((n) => !byNum.get(n)?.watched && !unwanted(n)) ?? all[0];
     page.innerHTML = `
       <div class="hero">${poster(t.cover)}<div class="info"><h1 data-raw>${esc(t.name)}</h1>
         <div class="muted">${[t.year, t.total && `${t.total} серій`, t.minutes && `${t.minutes} хв`, t.rating && `AniList ★ ${(t.rating / 10).toFixed(1)}`, ...JSON.parse(t.genres || '[]')].filter(Boolean).map(esc).join(' · ')}</div>
@@ -249,7 +255,8 @@ const VIEWS = {
             <input type="text" id="lurl" class="grow" placeholder="https://…/episode.mp4 або .m3u8"><button id="ladd" class="primary">Додати</button></div>
         </details>
       </div></div>
-      <h2>Серії</h2><div class="eps">${count ? Array.from({ length: count }, (_, i) => {
+      <div id="franchise"></div>
+      <h2>Серії</h2><div id="filler-bar" class="row" hidden></div><div class="eps">${count ? Array.from({ length: count }, (_, i) => {
         const e = byNum.get(i + 1);
         const playable = canPlay(i + 1);
         return `<button data-num="${i + 1}" class="${e?.watched ? 'seen' : ''} ${playable ? '' : 'nofile'}">${i + 1}${e?.duration ? `<i style="width:${(e.position / e.duration) * 100}%"></i>` : ''}</button>`;
@@ -262,6 +269,9 @@ const VIEWS = {
       await q(`UPDATE titles SET ${column} = ? WHERE id = ?`, value, id);
       emit('data-changed');
     };
+    // Both come from the network, so they are filled in when they arrive.
+    showFranchise(page, t);
+    if (count >= fillers.LONG) showFillers(page, t, s);
     // player.open picks the local file if there is one, else the online stream.
     $$('.eps button', page).forEach((el) => { el.onclick = () => play(id, Number(el.dataset.num)); });
     if ($('#watch', page)) $('#watch', page).onclick = () => play(id, next);
@@ -388,6 +398,86 @@ async function findTitles(text) {
   const { lang } = await getSettings();
   const ids = await invoke('search_names', { text, lang });
   return ids.length ? api.byMalIds(ids) : api.search(text, browse.page);
+}
+
+/** Creates the local card of a franchise part and shows it. */
+async function openPart(part) {
+  const old = await one('SELECT id FROM titles WHERE anilist_id = ?', part.anilist_id);
+  if (old) return show('title', old.id);
+  try {
+    const full = await api.byId(part.anilist_id);
+    if (!full) return toast('AniList не має картки цього тайтлу');
+    show('title', await addTitle(full));
+  } catch (e) {
+    toast(navigator.onLine ? e.message : 'Немає з’єднання');
+  }
+}
+player.onPart(openPart);
+
+// Someone in the room is watching this: open the same episode here.
+together.init(async ({ anilist, num }) => {
+  let row = await one('SELECT id FROM titles WHERE anilist_id = ?', anilist);
+  if (!row) {
+    const full = await api.byId(anilist);
+    if (!full) return;
+    row = { id: await addTitle(full) };
+  }
+  await play(row.id, num);
+});
+
+const FORMATS = { TV: 'Сезон', TV_SHORT: 'Короткі серії', MOVIE: 'Фільм', OVA: 'OVA', ONA: 'ONA', SPECIAL: 'Спешл' };
+
+async function showFranchise(page, t) {
+  if (!t.anilist_id) return;
+  let parts;
+  try { parts = await franchise(t.anilist_id); } catch (e) { return; }
+  if (parts.length < 2) return;
+  await localize(parts);
+  const mine = new Map((await q(`SELECT t.anilist_id, t.list, SUM(e.watched) AS seen FROM titles t LEFT JOIN episodes e ON e.title_id = t.id
+    GROUP BY t.id`)).map((r) => [r.anilist_id, r]));
+  const state = (p) => {
+    if (p.announced) return 'Анонс';
+    const row = mine.get(p.anilist_id);
+    if (row?.list === 'completed' || (p.total && row?.seen >= p.total)) return '✓ Переглянуто';
+    return row?.seen ? `Переглянуто ${row.seen}` : '';
+  };
+  const box = $('#franchise', page);
+  const { franchiseOpen } = await getSettings();
+  box.innerHTML = `<details ${franchiseOpen ? 'open' : ''}><summary><h2>Франшиза · ${parts.length}</h2></summary><div class="parts">${parts.map((p, i) => `
+    <button data-part="${i}" class="${p.anilist_id === t.anilist_id ? 'on' : ''} ${p.extra ? 'extra' : ''}">
+      <b>${i + 1}</b><span data-raw>${esc(p.name)}</span>
+      <small>${FORMATS[p.format] ?? ''}</small><small>${p.year ?? ''}</small>
+      <small>${p.extra ? 'Додатково' : ''}</small><em>${state(p)}</em></button>`).join('')}</div></details>`;
+  // Collapsed stays collapsed on every title.
+  $('details', box).ontoggle = (e) => setSetting('franchiseOpen', e.target.open);
+  $$('[data-part]', box).forEach((b) => {
+    const part = parts[Number(b.dataset.part)];
+    if (part.anilist_id !== t.anilist_id) b.onclick = () => openPart(part);
+  });
+}
+
+/** Marks filler and mixed episodes and offers to skip the former. */
+async function showFillers(page, t, s) {
+  const map = await fillers.fillers(t);
+  if (!Object.keys(map).length) return;
+  const buttons = $$('.eps button', page);
+  for (const b of buttons) {
+    const kind = map[b.dataset.num];
+    if (!kind) continue;
+    b.classList.add(kind);
+    b.title = kind === 'filler' ? 'Філер' : 'Частково філер';
+  }
+  const bar = $('#filler-bar', page);
+  bar.innerHTML = `<span class="key-filler">Філер</span><span class="key-mixed">Частково філер</span>
+    <label class="row"><input type="checkbox" class="switch" ${s.skipFiller ? 'checked' : ''}><span>Пропускати філери</span></label>`;
+  bar.hidden = false;
+  const apply = (on) => $('.eps', page).classList.toggle('canon', on);
+  apply(s.skipFiller);
+  $('input', bar).onchange = async (e) => {
+    await setSetting('skipFiller', e.target.checked);
+    player.configure(await getSettings());
+    refresh();
+  };
 }
 
 /** Looks for a newer release; `manual` also reports when there is none. */

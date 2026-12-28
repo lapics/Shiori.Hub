@@ -128,3 +128,19 @@ export async function airing(ids, from, to) {
   }
   return out;
 }
+
+/** Parts of a franchise by AniList id, with their relations to each other. */
+export async function franchiseNodes(ids) {
+  const res = await fetch('https://graphql.anilist.co', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify({
+      query: `query($ids: [Int]) { Page(perPage: 50) { media(id_in: $ids, type: ANIME) {
+        id idMal isAdult format status episodes title { romaji english } coverImage { large } startDate { year month day }
+        relations { edges { relationType(version: 2) node { id type } } } } } }`,
+      variables: { ids },
+    }),
+  });
+  if (!res.ok) throw new Error(res.status === 429 ? 'Забагато запитів, зачекайте хвилину' : `AniList: помилка ${res.status}`);
+  return (await res.json()).data.Page.media;
+}
