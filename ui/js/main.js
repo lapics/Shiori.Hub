@@ -10,7 +10,7 @@ import { applyTheme } from './theme.js';
 import { applyBackground } from './backgrounds.js';
 import { settingsView, switchDesign } from './settings.js';
 import { setLanguage, tr, locale } from './i18n.js';
-import { localize } from './names.js';
+import { localize, describe } from './names.js';
 import { applyMascot, greeting } from './profile.js';
 import { DEFAULT_HOTKEYS } from './keys.js';
 import { franchise } from './franchise.js';
@@ -237,7 +237,7 @@ const VIEWS = {
     page.innerHTML = `
       <div class="hero">${poster(t.cover)}<div class="info"><h1 data-raw>${esc(t.name)}</h1>
         <div class="muted">${[t.year, t.total && `${t.total} серій`, t.minutes && `${t.minutes} хв`, t.rating && `AniList ★ ${(t.rating / 10).toFixed(1)}`, ...JSON.parse(t.genres || '[]')].filter(Boolean).map(esc).join(' · ')}</div>
-        <div class="desc" data-raw>${esc(t.description)}</div>
+        <div class="desc" data-raw>${esc(await describe(t, true) ?? t.description)}</div>
 
         <div class="online-panel">
           ${!found ? '<span class="muted">Завантаження озвучок…</span>'
@@ -265,7 +265,8 @@ const VIEWS = {
       }).join('') : '<span class="muted">Знайдіть тайтл онлайн або додайте теку з відео</span>'}</div>
       <h2>Нотатки</h2><textarea id="notes" placeholder="Враження, на чому зупинився…">${esc(t.notes)}</textarea>
       <h2>Кадри</h2>${shots.length ? `<div class="row" style="margin-bottom:10px"><button id="openshots">Відкрити теку</button></div>
-        <div class="shots">${shots.slice(0, 24).map((s) => `<img src="${esc(fileUrl(s))}" loading="lazy" alt="">`).join('')}</div>` : '<span class="muted">Натисніть C під час перегляду</span>'}`;
+        <div class="shots">${shots.slice(0, 24).map((s) => `<img src="${esc(fileUrl(s))}" loading="lazy" alt="">`).join('')}</div>` : '<span class="muted">Натисніть C під час перегляду</span>'}
+      <div id="similar"></div>`;
 
     const set = async (column, value) => {
       await q(`UPDATE titles SET ${column} = ? WHERE id = ?`, value, id);
@@ -273,6 +274,9 @@ const VIEWS = {
     };
     // Both come from the network, so they are filled in when they arrive.
     showFranchise(page, t);
+    showSimilar(page, t);
+    describe(t).then((text) => { if (text) $('.desc', page).textContent = text; });
+    if (dubs.length > 1) showPopularity(page, t, dubs);
     if (count >= fillers.LONG) showFillers(page, t, s);
     // player.open picks the local file if there is one, else the online stream.
     $$('.eps button', page).forEach((el) => { el.onclick = () => play(id, Number(el.dataset.num)); });
@@ -426,6 +430,47 @@ together.init(async ({ anilist, num }) => {
   }
   await play(row.id, num);
 });
+
+/** A row of titles people recommend after this one, without the parts of its own franchise. */
+async function showSimilar(page, t) {
+  if (!t.anilist_id) return;
+  const key = `similar:${t.anilist_id}`;
+  const row = await one('SELECT value, at FROM extra WHERE key = ?', key);
+  let list = row && JSON.parse(row.value);
+  if (!row || now() - row.at > 14 * 86400) {
+    try {
+      list = await api.recommendations(t.anilist_id);
+      await q('INSERT INTO extra(key, value, at) VALUES(?,?,?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, at = excluded.at', key, JSON.stringify(list), now());
+    } catch (e) { /* the saved list, if any */ }
+  }
+  const own = new Set((await franchise(t.anilist_id).catch(() => [])).map((p) => p.anilist_id));
+  list = (list ?? []).filter((m) => !own.has(m.anilist_id)).slice(0, 14);
+  if (!list.length) return;
+  await localize(list);
+  const box = $('#similar', page);
+  box.innerHTML = `<h2>Схоже на це</h2><div class="shelf">${list.map((m) => tile(m, [m.year, m.rating && `★ ${(m.rating / 10).toFixed(1)}`].filter(Boolean).join(' · '))).join('')}</div>`;
+  $$('.tile', box).forEach((el, i) => { el.onclick = () => openPart(list[i]); });
+}
+
+/** Share of views next to each dub, the most watched first. */
+async function showPopularity(page, t, dubs) {
+  const share = await online.popularity(t);
+  const select = $('#voice', page);
+  if (!select || !Object.keys(share).length) return;
+  const id = new Map(dubs.map((d) => [d.label, d.id]));
+  const of = (option) => share[id.get(option.value)] ?? -1;
+  const chosen = select.value;
+  for (const option of [...select.options].sort((a, b) => of(b) - of(a))) {
+    if (of(option) >= 0) {
+      // Drawn by CSS: not part of the text, so the closed list shows the name alone.
+      option.style.setProperty('--share', of(option) / 100);
+      option.dataset.share = of(option) < 1 ? '<1%' : `${Math.round(of(option))}%`;
+    }
+    select.append(option);
+  }
+  select.value = chosen;
+  select.title = 'Озвучка. Відсоток — частка переглядів в Anixart';
+}
 
 const FORMATS = { TV: 'Сезон', TV_SHORT: 'Короткі серії', MOVIE: 'Фільм', OVA: 'OVA', ONA: 'ONA', SPECIAL: 'Спешл' };
 

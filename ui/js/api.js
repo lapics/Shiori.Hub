@@ -144,3 +144,23 @@ export async function franchiseNodes(ids) {
   if (!res.ok) throw new Error(res.status === 429 ? 'Забагато запитів, зачекайте хвилину' : `AniList: помилка ${res.status}`);
   return (await res.json()).data.Page.media;
 }
+
+/** Titles that AniList users recommend to those who liked this one, best first. */
+export async function recommendations(id) {
+  const res = await fetch('https://graphql.anilist.co', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify({
+      query: `query($id: Int) { Media(id: $id) { recommendations(sort: RATING_DESC, perPage: 25) { nodes { rating mediaRecommendation {
+        id idMal type isAdult averageScore title { romaji english } coverImage { large extraLarge } startDate { year } } } } } }`,
+      variables: { id },
+    }),
+  });
+  if (!res.ok) throw new Error(`AniList: помилка ${res.status}`);
+  return (await res.json()).data.Media.recommendations.nodes
+    .filter((n) => n.rating > 0 && n.mediaRecommendation?.type === 'ANIME' && !n.mediaRecommendation.isAdult)
+    .map(({ mediaRecommendation: m }) => ({
+      anilist_id: m.id, mal_id: m.idMal, name: m.title.english || m.title.romaji,
+      cover: m.coverImage.extraLarge || m.coverImage.large, year: m.startDate.year, rating: m.averageScore,
+    }));
+}

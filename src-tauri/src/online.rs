@@ -120,6 +120,12 @@ pub async fn online_sources(app: AppHandle, mal_id: u64) -> Result<Value, String
     call(&app, "sources", serde_json::json!({ "mal_id": mal_id }))
 }
 
+/// Views of each dub, to show which one people prefer.
+#[tauri::command]
+pub async fn online_popularity(app: AppHandle, mal_id: u64) -> Result<Value, String> {
+    call(&app, "popularity", serde_json::json!({ "mal_id": mal_id }))
+}
+
 #[tauri::command]
 pub async fn online_resolve(
     app: AppHandle,

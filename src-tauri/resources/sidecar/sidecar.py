@@ -185,7 +185,38 @@ def clip(url):
             return {"video": base64.b64encode(f.read()).decode(),
                     "caption": info.get("description") or info.get("title") or ""}
 
-ACTIONS = {"sources": sources, "resolve": resolve, "clip": clip}
+def _anixart(path, body=None):
+    r = requests.request("POST" if body else "GET", "https://api.anixart.tv/" + path, json=body, timeout=15,
+                         headers={"User-Agent": "Shiori.Hub", "Accept": "application/json"})
+    r.raise_for_status()
+    return r.json()
+
+def popularity(mal_id):
+    """{dub id: views in Anixart}, for the dubs we offer. Empty unless the title matches by name and year."""
+    with LOCK:
+        data = load(mal_id)
+    if not data.get("orig"):
+        return {}
+    known = data["names"] | {_plain(data["orig"])}
+    found = _anixart("search/releases/0", {"query": data["orig"], "searchBy": 0}).get("content") or []
+    hit = next((c for c in found if str(c.get("year")) == str(data["year"])
+                and known & {_plain(c.get(k)) for k in ("title_ru", "title_original", "title_alt")} - {""}), None)
+    if not hit:
+        return {}
+    types = [(_plain(t["name"]), bool(t["is_sub"]), t["view_count"]) for t in _anixart(f"episode/{hit['id']}")["types"]]
+    dubs = [(d["id"], _plain(d["label"]), d["type"] != "voice") for d in data["dubs"]]
+    out = {}
+    # Exact names first, so that "AniDUB" does not take the views of "AniDUB Online".
+    for same in (lambda a, b: a == b, lambda a, b: min(len(a), len(b)) >= 6 and (a in b or b in a)):
+        for dub, label, sub in dubs:
+            if dub not in out:
+                t = next((t for t in types if t[1] == sub and same(t[0], label)), None)
+                if t:
+                    out[dub] = t[2]
+                    types.remove(t)
+    return out
+
+ACTIONS = {"sources": sources, "resolve": resolve, "clip": clip, "popularity": popularity}
 ABS_URL = re.compile(rb"https?://[^\s\"'<>]+")
 
 class Handler(BaseHTTPRequestHandler):
@@ -219,7 +250,7 @@ class Handler(BaseHTTPRequestHandler):
             action = ACTIONS.get(self.path.strip("/"))
             if not action:
                 return self._send(404, {"error": "unknown endpoint"})
-            if action is clip:  # a download must not hold up playback
+            if action in (clip, popularity):  # these must not hold up playback
                 result = action(**body)
             else:
                 with LOCK:

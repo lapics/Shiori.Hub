@@ -66,3 +66,14 @@ pub fn search_names(text: String, lang: String) -> Vec<i64> {
     }
     if lang == "ru" { ukrainian() } else { russian() }
 }
+
+/// Description in "ru" (Shikimori) or "uk" (Hikka), with the markup of the source; empty if it has none.
+#[tauri::command(async)]
+pub fn anime_description(mal_id: i64, lang: String) -> Result<String, String> {
+    let found = if lang == "ru" {
+        get(&format!("https://shikimori.io/api/animes/{mal_id}")).map(|v| v["description"].clone())
+    } else {
+        post("https://api.hikka.io/integrations/mal/anime", json!({ "mal_ids": [mal_id] })).map(|v| v[0]["synopsis_ua"].clone())
+    };
+    Ok(found.ok_or("джерело описів недоступне")?.as_str().unwrap_or("").to_string())
+}

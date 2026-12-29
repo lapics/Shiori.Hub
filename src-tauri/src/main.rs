@@ -286,8 +286,8 @@ fn main() {
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .invoke_handler(tauri::generate_handler![
             db, scan_folder, allow_media, read_subtitle, save_shot, list_shots, open_shots,
-            show_main, set_click_through, set_widget, widget_layout, set_hotkeys, links::link_preview, names::anime_names, names::search_names, set_tray_labels,
-            online::online_sources, online::online_resolve, online::online_clip,
+            show_main, set_click_through, set_widget, widget_layout, set_hotkeys, links::link_preview, names::anime_names, names::search_names, names::anime_description, set_tray_labels,
+            online::online_sources, online::online_resolve, online::online_clip, online::online_popularity,
             update::check_update, update::install_update, discord::discord_presence, filler::filler_page
         ])
         .setup(|app| {

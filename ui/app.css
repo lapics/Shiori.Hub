@@ -266,3 +266,16 @@ body:has(#app.pip) #app { background: transparent; }
 @keyframes live { 50% { opacity: .35; } }
 @media (prefers-reduced-motion: reduce) { #win-together.on::after, #p-together.on::after { animation: none; } }
 @keyframes drop { from { opacity: 0; transform: translateY(-8px); } }
+
+/* selects of the title page: drawn by us, so an option can hold a bar */
+.online-panel select, .online-panel select::picker(select) { appearance: base-select; }
+.online-panel select { align-items: center; gap: 10px; }
+.online-panel select::picker-icon { font-size: 9px; align-self: center; transition: rotate .2s ease; }
+.online-panel select:open::picker-icon { rotate: 180deg; }
+.online-panel select::picker(select) { margin-top: 6px; max-height: 380px; padding: 5px; background: var(--solid); border: 1px solid var(--line); border-radius: var(--r); }
+.online-panel option { display: flex; align-items: center; gap: 24px; padding: 8px 12px; border-radius: calc(var(--r) - 1px); }
+.online-panel option::checkmark { display: none; }
+.online-panel option:hover, .online-panel option:focus-visible { background: var(--hover); outline: none; }
+.online-panel option:checked { color: var(--accent); }
+option[data-share]::after { content: attr(data-share); box-sizing: border-box; margin-left: auto; min-width: 96px; padding-left: 54px; text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; background:
+  linear-gradient(var(--accent), var(--accent)) 0 50% / calc(48px * var(--share)) 4px no-repeat, linear-gradient(var(--line), var(--line)) 0 50% / 48px 4px no-repeat; }

@@ -1,5 +1,5 @@
 // Client side of the online source: dubs and episodes by MyAnimeList id, then a playable stream.
-import { invoke, q } from './core.js';
+import { invoke, q, one, now } from './core.js';
 
 const cache = new Map();   // mal_id -> { dubs } or { error }
 const loading = new Map();
@@ -59,4 +59,21 @@ export async function stream(title, episode) {
     } catch (e) { failure = e; }
   }
   throw failure;
+}
+
+/** { dub id: percent of views } among the dubs on offer; empty when unknown. Refreshed weekly. */
+export async function popularity(title) {
+  const key = `popularity:${title.mal_id}`;
+  const row = await one('SELECT value, at FROM extra WHERE key = ?', key);
+  let views = row && JSON.parse(row.value);
+  if (!row || now() - row.at > 7 * 86400) {
+    try {
+      views = await invoke('online_popularity', { malId: title.mal_id });
+      await q('INSERT INTO extra(key, value, at) VALUES(?,?,?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, at = excluded.at',
+        key, JSON.stringify(views), now());
+    } catch (e) { /* keep the old numbers, if any */ }
+  }
+  const total = Object.values(views ?? {}).reduce((sum, n) => sum + n, 0);
+  if (total < 300) return {};   // too few to mean anything
+  return Object.fromEntries(Object.entries(views).map(([id, n]) => [id, (n / total) * 100]));
 }

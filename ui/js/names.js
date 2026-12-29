@@ -1,5 +1,5 @@
 // Anime titles in the chosen language, remembered in the database.
-import { q, invoke, now, getSettings } from './core.js';
+import { q, one, invoke, now, getSettings } from './core.js';
 
 const RETRY_EMPTY = 7 * 24 * 3600;
 
@@ -33,4 +33,30 @@ export async function localize(items) {
   }
   for (const item of list) item.name = cached.get(item.mal_id) || item.original;
   return items;
+}
+
+/** Shikimori writes BBCode and Japanese spellings, Hikka writes Markdown links. */
+const cleanText = (s) => s
+  .replace(/\[([^\]]*)\]\(https?:[^)]*\)/g, '$1')
+  .replace(/\s*\[[^\]]*[\u3040-\u30ff\u4e00-\u9fff][^\]]*\]/g, '')
+  .replace(/\[\[([^\]]*)\]\]/g, '$1')
+  .replace(/\[\/?[a-z_]+(?:=[^\]]*)?\]/gi, '')
+  .replace(/\n{2,}/g, '\n')
+  .trim();
+
+/** Description in the interface language, or null: then the English one stays.
+ *  With `savedOnly` nothing is requested, so a page can be drawn at once. */
+export async function describe(title, savedOnly = false) {
+  const { lang } = await getSettings();
+  if (!title.mal_id || (lang !== 'uk' && lang !== 'ru')) return null;
+  const key = `description:${lang}:${title.mal_id}`;
+  const row = await one('SELECT value, at FROM extra WHERE key = ?', key);
+  if (savedOnly || (row && now() - row.at < (row.value ? 60 * 86400 : RETRY_EMPTY))) return row?.value || null;
+  try {
+    const text = cleanText(await invoke('anime_description', { malId: title.mal_id, lang }));
+    await q('INSERT INTO extra(key, value, at) VALUES(?,?,?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, at = excluded.at', key, text, now());
+    return text || null;
+  } catch (e) {
+    return row?.value || null;
+  }
 }
