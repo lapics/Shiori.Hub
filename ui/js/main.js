@@ -226,7 +226,7 @@ const VIEWS = {
     const found = t.mal_id ? online.cached(t) : { dubs: [] };
     const dubs = found?.dubs ?? [];
     const dub = online.current(t, dubs);
-    const offered = new Set(dub?.episodes);
+    const offered = new Set(dubs.flatMap((d) => d.episodes));
     const count = Math.min(2000, Math.max(t.total || 0, ...eps.map((e) => e.num), ...dubs.map((d) => d.episodes.at(-1))));
     const canPlay = (num) => !!byNum.get(num)?.src || offered.has(num);
     const all = Array.from({ length: count }, (_, i) => i + 1).filter(canPlay);
@@ -259,7 +259,9 @@ const VIEWS = {
       <h2>Серії</h2><div id="filler-bar" class="row" hidden></div><div class="eps">${count ? Array.from({ length: count }, (_, i) => {
         const e = byNum.get(i + 1);
         const playable = canPlay(i + 1);
-        return `<button data-num="${i + 1}" class="${e?.watched ? 'seen' : ''} ${playable ? '' : 'nofile'}">${i + 1}${e?.duration ? `<i style="width:${(e.position / e.duration) * 100}%"></i>` : ''}</button>`;
+        // Missing in the chosen dub: say which one will play.
+        const other = playable && !e?.src && !dub?.episodes.includes(i + 1) ? online.having(t, dubs, i + 1)[0] : null;
+        return `<button data-num="${i + 1}" class="${e?.watched ? 'seen' : ''} ${playable ? '' : 'nofile'} ${other ? 'other' : ''}" ${other ? `title="Озвучка: ${esc(other.label)}"` : ''}>${i + 1}${e?.duration ? `<i style="width:${(e.position / e.duration) * 100}%"></i>` : ''}</button>`;
       }).join('') : '<span class="muted">Знайдіть тайтл онлайн або додайте теку з відео</span>'}</div>
       <h2>Нотатки</h2><textarea id="notes" placeholder="Враження, на чому зупинився…">${esc(t.notes)}</textarea>
       <h2>Кадри</h2>${shots.length ? `<div class="row" style="margin-bottom:10px"><button id="openshots">Відкрити теку</button></div>
@@ -465,7 +467,7 @@ async function showFillers(page, t, s) {
     const kind = map[b.dataset.num];
     if (!kind) continue;
     b.classList.add(kind);
-    b.title = kind === 'filler' ? 'Філер' : 'Частково філер';
+    b.title = [kind === 'filler' ? 'Філер' : 'Частково філер', b.title].filter(Boolean).join(' · ');
   }
   const bar = $('#filler-bar', page);
   bar.innerHTML = `<span class="key-filler">Філер</span><span class="key-mixed">Частково філер</span>

@@ -140,6 +140,7 @@ async function load(stale, titleId, num, closed, override) {
 
   await q('UPDATE episodes SET last_at = ? WHERE title_id = ? AND num = ?', now(), titleId, num);
   await q("UPDATE titles SET list = 'watching' WHERE id = ? AND list IN ('none', 'planned', 'dropped')", titleId);
+  if (stream?.instead) toast(`У вашій озвучці цієї серії немає. Увімкнено: ${stream.instead}`);
   v.play().catch(() => {});
 }
 

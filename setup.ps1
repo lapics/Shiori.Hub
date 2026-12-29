@@ -19,4 +19,7 @@ python -m pip install --target (Join-Path $dir 'Lib\site-packages') --upgrade --
     beautifulsoup4==4.15.0 soupsieve==4.1.6 typing_extensions PySocks==1.7.1 yt-dlp
 if ($LASTEXITCODE) { throw "pip failed" }
 
-& (Join-Path $dir 'python.exe') -c "import anime_parsers_ru, yt_dlp; print('sidecar ready')"
+& (Join-Path $dir 'python.exe') -B -c "import anime_parsers_ru, yt_dlp; print('sidecar ready')"
+
+# Скомпилированные файлы Python не нужны: они только увеличивают установщик.
+Get-ChildItem $dir -Recurse -Directory -Filter __pycache__ | Remove-Item -Recurse -Force

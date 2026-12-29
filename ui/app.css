@@ -93,6 +93,7 @@ body:has(#player:not([hidden])) #bubble { display: none !important; }
 .eps button.seen { color: var(--muted); border-color: transparent; }
 .eps button i { position: absolute; left: 0; bottom: 0; height: 2px; background: var(--accent); }
 .eps button.nofile { opacity: .35; }
+.eps button.other::after { content: ''; position: absolute; top: 5px; right: 5px; width: 5px; height: 5px; border-radius: 50%; background: var(--muted); }
 .eps button.filler { border: 1px dashed #e0a030; color: #e0a030; }
 .eps button.mixed { border: 1px dashed #6aa0d8; }
 .eps.canon button.filler { display: none; }

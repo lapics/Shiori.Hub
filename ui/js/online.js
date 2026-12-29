@@ -32,11 +32,31 @@ export async function setDub(titleId, label) {
   await q('UPDATE titles SET online = ? WHERE id = ?', JSON.stringify({ label }), titleId);
 }
 
-/** A stream for player.open, or a thrown message. */
+/** Dubs that have the episode: the chosen one first, then the others from the most complete. */
+export const having = (title, dubs, episode) => {
+  const own = current(title, dubs);
+  return [own, ...dubs.filter((d) => d !== own)].filter((d) => d?.episodes.includes(episode));
+};
+
+/** Episodes to walk through. Gaps in the chosen dub are filled from the others, but past
+ *  its last episode nothing starts by itself: that would switch an ongoing show to subtitles. */
+function sequence(own, dubs, episode) {
+  const all = [...new Set(dubs.flatMap((d) => d.episodes))].sort((a, b) => a - b);
+  const last = own.episodes.at(-1);
+  return episode > last ? all : all.filter((n) => n <= last);
+}
+
+/** A stream for player.open, or a thrown message. `instead` names the dub if it is not the chosen one. */
 export async function stream(title, episode) {
   const { dubs, error } = await load(title);
-  const dub = current(title, dubs);
-  if (!dub) throw new Error(error || 'Онлайн-озвучок не знайдено');
-  const data = await invoke('online_resolve', { malId: title.mal_id, translationId: dub.id, episode });
-  return { ...data, episodes: dub.episodes };
+  const own = current(title, dubs);
+  if (!own) throw new Error(error || 'Онлайн-озвучок не знайдено');
+  let failure = new Error('цієї серії немає в жодній озвучці');
+  for (const dub of having(title, dubs, episode).slice(0, 3)) {
+    try {
+      const data = await invoke('online_resolve', { malId: title.mal_id, translationId: dub.id, episode });
+      return { ...data, episodes: sequence(own, dubs, episode), instead: dub === own ? null : dub.label };
+    } catch (e) { failure = e; }
+  }
+  throw failure;
 }
