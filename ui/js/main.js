@@ -410,15 +410,19 @@ async function findTitles(text) {
 async function openPart(part) {
   const old = await one('SELECT id FROM titles WHERE anilist_id = ?', part.anilist_id);
   if (old) return show('title', old.id);
+  const from = renderId;
   try {
-    const full = await api.byId(part.anilist_id);
+    // Lists saved by older versions have no description, so the card is still to be fetched.
+    const full = part.description !== undefined ? part : await api.byId(part.anilist_id);
     if (!full) return toast('AniList не має картки цього тайтлу');
+    if (from !== renderId) return;   // gone to another page while AniList was silent
     show('title', await addTitle(full));
   } catch (e) {
     toast(navigator.onLine ? e.message : 'Немає з’єднання');
   }
 }
 player.onPart(openPart);
+document.addEventListener('anilist-wait', (e) => toast(`AniList просить зачекати, повторю за ${e.detail} с`));
 
 // Someone in the room is watching this: open the same episode here.
 together.init(async ({ anilist, num }) => {
@@ -434,7 +438,7 @@ together.init(async ({ anilist, num }) => {
 /** A row of titles people recommend after this one, without the parts of its own franchise. */
 async function showSimilar(page, t) {
   if (!t.anilist_id) return;
-  const key = `similar:${t.anilist_id}`;
+  const key = `similar2:${t.anilist_id}`;
   const row = await one('SELECT value, at FROM extra WHERE key = ?', key);
   let list = row && JSON.parse(row.value);
   if (!row || now() - row.at > 14 * 86400) {

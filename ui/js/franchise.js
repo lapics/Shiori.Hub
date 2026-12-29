@@ -46,8 +46,16 @@ function mainLine(seen) {
 
 const when = (d) => (d.year ?? 9999) * 10000 + (d.month ?? 12) * 100 + (d.day ?? 31);
 
-/** Parts sorted by release; fewer than two means there is no franchise to show. */
-export async function franchise(anilistId) {
+const running = new Map();
+
+/** Parts sorted by release; fewer than two means there is no franchise to show.
+ *  Several blocks of a page ask at once: they share one search. */
+export function franchise(anilistId) {
+  if (!running.has(anilistId)) running.set(anilistId, load(anilistId).finally(() => running.delete(anilistId)));
+  return running.get(anilistId);
+}
+
+async function load(anilistId) {
   const key = `franchise:${anilistId}`;
   const row = await one('SELECT value, at FROM extra WHERE key = ?', key);
   if (row && now() - row.at < 3 * DAY) return JSON.parse(row.value);
@@ -58,8 +66,7 @@ export async function franchise(anilistId) {
       .filter((m) => !m.isAdult && m.status !== 'CANCELLED' && m.format !== 'MUSIC')
       .sort((a, b) => when(a.startDate) - when(b.startDate))
       .map((m) => ({
-        anilist_id: m.id, mal_id: m.idMal, name: m.title.english || m.title.romaji, format: m.format,
-        year: m.startDate.year, total: m.episodes, cover: m.coverImage.large, extra: !main.has(m.id),
+        ...m.card, format: m.format, year: m.startDate.year, extra: !main.has(m.id),
         announced: m.status === 'NOT_YET_RELEASED',
       }));
     await q('INSERT INTO extra(key, value, at) VALUES(?,?,?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, at = excluded.at',

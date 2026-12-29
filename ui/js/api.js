@@ -2,28 +2,60 @@
 const FIELDS = `id idMal title { romaji english } coverImage { large extraLarge } bannerImage
   description(asHtml: false) genres averageScore episodes duration seasonYear`;
 
+/** AniList allows some 30 requests a minute, and its refusal reaches the page as a bare network error.
+ *  So requests nobody waits for (`quiet`) go one at a time, and a refused request is repeated after the pause. */
+const PAUSE = 35000;
+const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
+let resumeAt = 0;
+let line = Promise.resolve();
+
+async function gql(query, variables, quiet = false) {
+  if (quiet) {
+    const turn = line;
+    line = turn.then(() => sleep(1000));
+    await turn;
+  }
+  for (let attempt = 0; ; attempt++) {
+    const rest = resumeAt - Date.now();
+    if (rest > 0) {
+      if (!quiet) document.dispatchEvent(new CustomEvent('anilist-wait', { detail: Math.ceil(rest / 1000) }));
+      await sleep(rest);
+    }
+    let res = null;
+    try {
+      res = await fetch('https://graphql.anilist.co', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({ query, variables }),
+      });
+    } catch (e) {
+      if (!navigator.onLine) throw new Error('Немає з’єднання');
+    }
+    if (res?.ok) return (await res.json()).data;
+    if (res && res.status !== 429) throw new Error(`AniList: помилка ${res.status}`);
+    if (attempt) throw new Error('AniList не відповідає, спробуйте за хвилину');
+    resumeAt = Math.max(resumeAt, Date.now() + PAUSE);
+  }
+}
+
+const card = (m) => ({
+  anilist_id: m.id,
+  mal_id: m.idMal,
+  name: m.title.english || m.title.romaji,
+  titles: [m.title.english, m.title.romaji],
+  cover: m.coverImage.extraLarge || m.coverImage.large,
+  banner: m.bannerImage,
+  description: (m.description || '').replace(/<[^>]+>/g, ''),
+  genres: JSON.stringify(m.genres),
+  rating: m.averageScore,
+  total: m.episodes,
+  minutes: m.duration,
+  year: m.seasonYear ?? m.startDate?.year,
+});
+
 async function anilist(query, variables) {
-  const res = await fetch('https://graphql.anilist.co', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-    body: JSON.stringify({ query, variables }),
-  });
-  if (!res.ok) throw new Error(res.status === 429 ? 'Забагато запитів, зачекайте хвилину' : `AniList: помилка ${res.status}`);
-  const page = (await res.json()).data.Page;
-  const list = page.media.map((m) => ({
-    anilist_id: m.id,
-    mal_id: m.idMal,
-    name: m.title.english || m.title.romaji,
-    titles: [m.title.english, m.title.romaji],
-    cover: m.coverImage.extraLarge || m.coverImage.large,
-    banner: m.bannerImage,
-    description: (m.description || '').replace(/<[^>]+>/g, ''),
-    genres: JSON.stringify(m.genres),
-    rating: m.averageScore,
-    total: m.episodes,
-    minutes: m.duration,
-    year: m.seasonYear,
-  }));
+  const page = (await gql(query, variables)).Page;
+  const list = page.media.map(card);
   list.hasNext = !!page.pageInfo?.hasNextPage;
   return list;
 }
@@ -112,55 +144,27 @@ export async function searchFrame(blob) {
 export async function airing(ids, from, to) {
   const out = [];
   for (let page = 1; ids.length && page <= 5; page++) {
-    const res = await fetch('https://graphql.anilist.co', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify({
-        query: `query($ids: [Int], $from: Int, $to: Int, $page: Int) { Page(page: $page, perPage: 50) { pageInfo { hasNextPage }
-          airingSchedules(mediaId_in: $ids, airingAt_greater: $from, airingAt_lesser: $to, sort: TIME) { mediaId episode airingAt } } }`,
-        variables: { ids, from, to, page },
-      }),
-    });
-    if (!res.ok) throw new Error(res.status === 429 ? 'Забагато запитів, зачекайте хвилину' : `AniList: помилка ${res.status}`);
-    const data = (await res.json()).data.Page;
+    const data = (await gql(`query($ids: [Int], $from: Int, $to: Int, $page: Int) { Page(page: $page, perPage: 50) { pageInfo { hasNextPage }
+      airingSchedules(mediaId_in: $ids, airingAt_greater: $from, airingAt_lesser: $to, sort: TIME) { mediaId episode airingAt } } }`, { ids, from, to, page })).Page;
     out.push(...data.airingSchedules);
     if (!data.pageInfo.hasNextPage) break;
   }
   return out;
 }
 
-/** Parts of a franchise by AniList id, with their relations to each other. */
+/** Parts of a franchise by AniList id, with their relations to each other; `card` is what a title page needs. */
 export async function franchiseNodes(ids) {
-  const res = await fetch('https://graphql.anilist.co', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-    body: JSON.stringify({
-      query: `query($ids: [Int]) { Page(perPage: 50) { media(id_in: $ids, type: ANIME) {
-        id idMal isAdult format status episodes title { romaji english } coverImage { large } startDate { year month day }
-        relations { edges { relationType(version: 2) node { id type } } } } } }`,
-      variables: { ids },
-    }),
-  });
-  if (!res.ok) throw new Error(res.status === 429 ? 'Забагато запитів, зачекайте хвилину' : `AniList: помилка ${res.status}`);
-  return (await res.json()).data.Page.media;
+  const data = await gql(`query($ids: [Int]) { Page(perPage: 50) { media(id_in: $ids, type: ANIME) { ${FIELDS}
+    isAdult format status startDate { year month day }
+    relations { edges { relationType(version: 2) node { id type } } } } } }`, { ids }, true);
+  return data.Page.media.map((m) => ({ ...m, card: card(m) }));
 }
 
 /** Titles that AniList users recommend to those who liked this one, best first. */
 export async function recommendations(id) {
-  const res = await fetch('https://graphql.anilist.co', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-    body: JSON.stringify({
-      query: `query($id: Int) { Media(id: $id) { recommendations(sort: RATING_DESC, perPage: 25) { nodes { rating mediaRecommendation {
-        id idMal type isAdult averageScore title { romaji english } coverImage { large extraLarge } startDate { year } } } } } }`,
-      variables: { id },
-    }),
-  });
-  if (!res.ok) throw new Error(`AniList: помилка ${res.status}`);
-  return (await res.json()).data.Media.recommendations.nodes
+  const data = await gql(`query($id: Int) { Media(id: $id) { recommendations(sort: RATING_DESC, perPage: 25) { nodes { rating
+    mediaRecommendation { ${FIELDS} type isAdult startDate { year } } } } } }`, { id }, true);
+  return data.Media.recommendations.nodes
     .filter((n) => n.rating > 0 && n.mediaRecommendation?.type === 'ANIME' && !n.mediaRecommendation.isAdult)
-    .map(({ mediaRecommendation: m }) => ({
-      anilist_id: m.id, mal_id: m.idMal, name: m.title.english || m.title.romaji,
-      cover: m.coverImage.extraLarge || m.coverImage.large, year: m.startDate.year, rating: m.averageScore,
-    }));
+    .map((n) => card(n.mediaRecommendation));
 }

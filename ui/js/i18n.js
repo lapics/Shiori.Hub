@@ -27,6 +27,8 @@ const TEXT = [
   ['Код скопійовано', 'Code copied', 'Код скопирован'], ['Перевірте код кімнати', 'Check the room code', 'Проверьте код комнаты'],
   ['Не вдалося увійти: {}', 'Could not join: {}', 'Не удалось войти: {}'], ['Зв’язок із кімнатою втрачено', 'Lost the connection to the room', 'Связь с комнатой потеряна'],
   // error messages
+  ['AniList просить зачекати, повторю за {} с', 'AniList asks to wait, retrying in {} s', 'AniList просит подождать, повторю через {} с'],
+  ['AniList не відповідає, спробуйте за хвилину', 'AniList is not responding, try again in a minute', 'AniList не отвечает, попробуйте через минуту'],
   ['Схоже на це', 'More like this', 'Похожее'], ['джерело описів недоступне', 'the description source is unavailable', 'источник описаний недоступен'],
   ['Озвучка. Відсоток — частка переглядів в Anixart', 'Dub. The percentage is its share of views in Anixart', 'Озвучка. Процент — доля просмотров в Anixart'],
   ['цієї серії немає в жодній озвучці', 'no dub has this episode', 'этой серии нет ни в одной озвучке'],
