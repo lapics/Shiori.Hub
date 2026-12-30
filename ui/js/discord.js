@@ -1,9 +1,9 @@
 // "Watching …" status in Discord.
-import { invoke, now } from './core.js';
+import { invoke, now, MOBILE } from './core.js';
 import { tr } from './i18n.js';
 
 /** Application ID from discord.com/developers; its name is what Discord shows. Empty = feature off. */
-export const CLIENT_ID = '1586529493428867205';
+export const CLIENT_ID = MOBILE ? '' : '1586529493428867205';
 
 let timer = 0;
 

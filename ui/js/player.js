@@ -1,5 +1,5 @@
 // Player: playback, progress, watch-time tracking, skips, subtitles, window modes.
-import { $, q, one, invoke, fileUrl, emit, appWindow, clock, dayKey, now, getSettings, setSetting } from './core.js';
+import { $, q, one, invoke, fileUrl, emit, appWindow, clock, dayKey, now, getSettings, setSetting, MOBILE } from './core.js';
 import { presence } from './discord.js';
 import * as fillers from './fillers.js';
 import { franchise, sequel } from './franchise.js';
@@ -118,6 +118,7 @@ async function load(stale, titleId, num, closed, override) {
   cur = { title, ep, eps, session: null, skips: [], marked: !!ep.watched, nextShown: false };
   box.hidden = false;
   app.classList.add('playing');
+  window.Phone?.player(true);   // landscape, no system bars, the screen stays on
   cur.name = shown.name;
   extras(cur);
   $('#p-title').textContent = `${shown.name} — серія ${num}`;
@@ -126,7 +127,8 @@ async function load(stale, titleId, num, closed, override) {
   stopHls();
   stopDash();
   // Frames can only be saved from a CORS source; the error handler retries without it.
-  v.crossOrigin = 'anonymous';
+  if (stream?.kind === 'native') v.removeAttribute('crossorigin');
+  else v.crossOrigin = 'anonymous';
   v.replaceChildren();
   for (const track of v.textTracks) track.mode = 'disabled';
   const kind = stream?.kind ?? (/\.m3u8([?#]|$)/i.test(url) ? 'hls' : /\.mpd([?#]|$)/i.test(url) ? 'dash' : 'file');
@@ -216,6 +218,14 @@ v.addEventListener('error', () => {
   const url = stream?.url ?? cur?.ep.src;
   stopHls();
   stopDash();
+  if (cur && stream?.spare) {
+    // The site gets a second source in case the first does not play here.
+    stream = { ...stream, ...stream.spare, spare: null };
+    v.crossOrigin = 'anonymous';
+    startHls(stream.url);
+    v.play().catch(() => {});
+    return;
+  }
   if (cur && v.hasAttribute('crossorigin') && url && /^https?:/i.test(url)) {
     // The server may simply not send CORS headers: play anyway, only without screenshots.
     v.removeAttribute('crossorigin');
@@ -511,7 +521,7 @@ function loadQualityMenu() {
 // ---------- window modes ----------
 
 export async function setMode(next) {
-  if (mode === next) return;
+  if (mode === next || MOBILE) return;
   if (mode === 'theater') await appWindow.setFullscreen(false);
   if (mode === 'pip') {
     await setLocked(false);
@@ -558,6 +568,8 @@ export async function close() {
   v.load();
   box.hidden = true;
   app.classList.remove('playing');
+  box.classList.remove('options');
+  window.Phone?.player(false);
   onClose();
 }
 
@@ -610,18 +622,26 @@ export async function action(name) {
   wake();
 }
 
+/** "Back" on a phone: first the open list, then the player. */
+export function back() {
+  if (box.classList.contains('options')) box.classList.remove('options');
+  else close();
+}
+
 function wake() {
   box.classList.remove('idle');
   clearTimeout(idleTimer);
   idleTimer = setTimeout(() => {
-    if (!v.paused && !$('#player .ui:hover')) box.classList.add('idle');
+    if (v.paused || box.classList.contains('options')) return;
+    // After a tap a phone keeps the button "hovered".
+    if (MOBILE ? !$('#p-seek:active') : !$('#player .ui:hover')) box.classList.add('idle');
   }, 2500);
 }
 
-box.addEventListener('mousemove', wake);
-box.addEventListener('mouseleave', () => { if (!v.paused) box.classList.add('idle'); });
-v.addEventListener('play', () => { $('#p-play').textContent = '❚❚'; wake(); });
-v.addEventListener('pause', () => { $('#p-play').textContent = '▶'; wake(); });
+if (!MOBILE) box.addEventListener('mousemove', wake);
+if (!MOBILE) box.addEventListener('mouseleave', () => { if (!v.paused) box.classList.add('idle'); });
+v.addEventListener('play', () => { $('#p-play path').setAttribute('d', 'M6.5 4.5h3.8v15H6.5zM13.7 4.5h3.8v15h-3.8z'); wake(); });
+v.addEventListener('pause', () => { $('#p-play path').setAttribute('d', 'M7 4.5v15l12.5-7.5z'); wake(); });
 
 $('#p-play').onclick = () => action('toggle');
 $('#p-back').onclick = () => close();
@@ -652,18 +672,56 @@ $('#p-opacity').oninput = (e) => {
 let press = null;
 const drag = $('#player .drag');
 drag.removeAttribute('data-tauri-drag-region');
-drag.addEventListener('mousedown', (e) => { if (e.button === 0) press = [e.screenX, e.screenY]; });
-drag.addEventListener('mousemove', (e) => {
-  if (press && mode !== 'theater' && Math.hypot(e.screenX - press[0], e.screenY - press[1]) > 4) {
+if (MOBILE) touch(drag);
+else mouse(drag);
+
+function mouse(drag) {
+  drag.addEventListener('mousedown', (e) => { if (e.button === 0) press = [e.screenX, e.screenY]; });
+  drag.addEventListener('mousemove', (e) => {
+    if (press && mode !== 'theater' && Math.hypot(e.screenX - press[0], e.screenY - press[1]) > 4) {
+      press = null;
+      appWindow.startDragging();
+    }
+  });
+  drag.addEventListener('mouseup', () => {
+    if (press) action('toggle');
     press = null;
-    appWindow.startDragging();
-  }
-});
-drag.addEventListener('mouseup', () => {
-  if (press) action('toggle');
-  press = null;
-});
-drag.addEventListener('dblclick', () => action(mode === 'pip' ? 'pip' : 'full'));
+  });
+  drag.addEventListener('dblclick', () => action(mode === 'pip' ? 'pip' : 'full'));
+}
+
+/** One tap shows or hides the buttons, two quick ones at a side wind, two in the middle pause. */
+function touch(drag) {
+  let last = 0;
+  let wound = 0;      // seconds of the current run of taps
+  let timer = null;
+  drag.addEventListener('click', (e) => {
+    const side = e.clientX < innerWidth * 0.35 ? -1 : e.clientX > innerWidth * 0.65 ? 1 : 0;
+    const quick = e.timeStamp - last < 300;
+    last = e.timeStamp;
+    clearTimeout(timer);
+    if (box.classList.contains('options')) { box.classList.remove('options'); wake(); return; }
+    if (quick || wound) {
+      if (!side) { wound = 0; last = 0; action('toggle'); return; }
+      wound = Math.sign(wound) === side ? wound + side * settings.seekStep : side * settings.seekStep;
+      v.currentTime = Math.min(v.duration || 0, Math.max(0, v.currentTime + side * settings.seekStep));
+      const jump = $('#p-jump');
+      jump.textContent = `${wound > 0 ? '+' : '−'}${Math.abs(wound)}`;
+      jump.className = side > 0 ? 'show right' : 'show';
+      timer = setTimeout(() => { wound = 0; jump.classList.remove('show'); }, 600);
+      return;
+    }
+    // Waits a moment: it may turn out to be the first of two.
+    timer = setTimeout(() => {
+      if (box.classList.contains('idle')) wake();
+      else if (!v.paused) box.classList.add('idle');
+    }, 300);
+  });
+  $('#p-more').onclick = () => { box.classList.toggle('options'); wake(); };
+  $('#p-seek').addEventListener('touchend', wake);
+  // Another app is on the screen: a video nobody sees must not go on.
+  document.addEventListener('visibilitychange', () => { if (document.hidden && cur) v.pause(); });
+}
 
 document.addEventListener('keydown', (e) => {
   if (!cur || e.ctrlKey || e.altKey || e.metaKey) return;

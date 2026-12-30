@@ -1,0 +1,18 @@
+{
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "create": false,
+        "url": "index.html",
+        "title": "Shiori.Hub"
+      }
+    ]
+  },
+  "bundle": {
+    "resources": [],
+    "icon": [
+      "icons/icon.png"
+    ]
+  }
+}

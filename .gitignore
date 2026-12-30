@@ -1,9 +1,10 @@
 # build output
 src-tauri/target/
-src-tauri/gen/
+src-tauri/gen/schemas/
 dist/
 /resources/
 *.exe
+*.apk
 *.zip
 
 # bundled Python: restored by setup.ps1, only our script is versioned
@@ -13,3 +14,5 @@ __pycache__/
 
 # promo materials stay local
 promo/
+web/dist/
+web/.wrangler/

@@ -5,14 +5,14 @@
 <h1 align="center">SHIORI.HUB</h1>
 
 <p align="center">
-  Аниме-закладка для Windows: смотрите, ведите списки, ищите по кадру.<br>
-  Без рекламы, без аккаунтов, вся библиотека на вашем компьютере.
+  Аниме-закладка для Windows и Android: смотрите, ведите списки, ищите по кадру.<br>
+  Без рекламы. Аккаунт не обязателен: без него вся библиотека только у вас.
 </p>
 
 <p align="center">
   <a href="https://github.com/lapics/Shiori.Hub/releases/latest"><img src="https://img.shields.io/github/v/release/lapics/Shiori.Hub?color=e76f5f&label=%D1%80%D0%B5%D0%BB%D0%B8%D0%B7" alt="Последний релиз"></a>
   <a href="https://github.com/lapics/Shiori.Hub/releases"><img src="https://img.shields.io/github/downloads/lapics/Shiori.Hub/total?color=e76f5f&label=%D0%B7%D0%B0%D0%B3%D1%80%D1%83%D0%B7%D0%BA%D0%B8" alt="Загрузки"></a>
-  <img src="https://img.shields.io/badge/%D0%BF%D0%BB%D0%B0%D1%82%D1%84%D0%BE%D1%80%D0%BC%D0%B0-Windows%2011-555" alt="Windows 11">
+  <img src="https://img.shields.io/badge/%D0%BF%D0%BB%D0%B0%D1%82%D1%84%D0%BE%D1%80%D0%BC%D0%B0-Windows%2011%20%7C%20Android%207%2B-555" alt="Windows 11, Android 7+">
   <img src="https://img.shields.io/badge/Tauri-2-555" alt="Tauri 2">
 </p>
 
@@ -26,7 +26,7 @@
 
 ## Зачем Shiori.Hub
 
-Аниме разбросано по сайтам, и на каждом своя реклама, свой аккаунт и своя память о том, где вы остановились. Shiori.Hub собирает всё в одном спокойном окне: находит серии с разными озвучками, помнит секунду, на которой вы закрыли плеер, и хранит списки и статистику только у вас.
+Аниме разбросано по сайтам, и на каждом своя реклама, свой аккаунт и своя память о том, где вы остановились. Shiori.Hub собирает всё в одном спокойном окне: находит серии с разными озвучками, помнит секунду, на которой вы закрыли плеер, и ведёт списки и статистику. Хотите те же списки на телефоне — войдите в аккаунт.
 
 ## Возможности
 
@@ -40,6 +40,10 @@
 - Каталог с жанрами, годами, сезоном, Топ 100 и кнопкой «Случайное».
 - По кадру: вставьте скриншот через `Ctrl+V`.
 - По ссылке из TikTok, Shorts или Reels: программа берёт кадры из ролика и подпись с хештегами.
+
+**Аккаунт (по желанию)**
+- Вход по почте или через Google: списки, оценки, избранное, заметки, озвучка и место остановки одинаковы на всех устройствах.
+- Аккаунт и всё, что сохранено в облаке, удаляется в настройках.
 
 **Библиотека и оформление**
 - Списки «Смотрю», «В планах», «Завершено», «Брошено», избранное и оценки.
@@ -72,10 +76,13 @@
 | --- | --- |
 | `Shiori.Hub-setup.exe` | обычный установщик: ярлык, удаление через параметры Windows, права администратора не нужны |
 | `Shiori.Hub-portable.zip` | без установки: распакуйте **целиком** и запустите `Shiori.Hub.exe` |
+| `Shiori.Hub.apk` | Android 7 и новее, 64-битный процессор |
 
 Python и другие программы ставить не нужно.
 
 Программа не подписана сертификатом, поэтому SmartScreen может спросить подтверждение: нажмите **Подробнее**, затем **Выполнить в любом случае**.
+
+На телефоне откройте `Shiori.Hub.apk` и разрешите установку из этого источника. В версии для Android нет виджета, горячих клавиш, своих папок с видео и сохранения кадров, а по ссылке на ролик аниме ищется только по обложке и подписи.
 
 Крестик прячет окно в трей. Полный выход — через меню значка в трее.
 
@@ -100,8 +107,9 @@ Python и другие программы ставить не нужно.
 | Оболочка | [Tauri 2](https://tauri.app), бэкенд на Rust |
 | Интерфейс | HTML, CSS и чистый JavaScript |
 | Библиотека | SQLite через [rusqlite](https://github.com/rusqlite/rusqlite), `%APPDATA%\local.animehub.app` |
-| Онлайн-видео | помощник на встроенном Python (только `127.0.0.1`), [anime_parsers_ru](https://pypi.org/project/anime-parsers-ru/): Kodik и AnimeGO |
-| Ссылки на ролики | [yt-dlp](https://github.com/yt-dlp/yt-dlp) |
+| Онлайн-видео | Rust: Kodik и AniBoom, по мотивам [AnimeParsers](https://github.com/YaNesyTortiK/AnimeParsers) (MIT); видео идёт через локальный сервер на `127.0.0.1` |
+| Аккаунты | Firebase: Authentication и Firestore, доступ только к своим записям ([правила](docs/firestore.rules)) |
+| Ссылки на ролики | [yt-dlp](https://github.com/yt-dlp/yt-dlp) на встроенном Python, только в Windows |
 | Каталог и названия | [AniList](https://anilist.co), [Shikimori](https://shikimori.one), [Hikka](https://hikka.io) |
 | Поиск по кадру | [trace.moe](https://trace.moe) (100 запросов в сутки), запасной — [AnimeTrace](https://ai.animedb.cn/en/) |
 | Опенинги | [AniSkip](https://aniskip.com) |

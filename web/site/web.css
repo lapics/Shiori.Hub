@@ -1,0 +1,24 @@
+/* Only on the site: the page lies under the clock and the bottom line of an iPhone. */
+[data-web] { --top: env(safe-area-inset-top); --bottom: env(safe-area-inset-bottom); --left: env(safe-area-inset-left); --right: env(safe-area-inset-right);
+  --low: max(0px, var(--bottom) - 10px); }
+/* In a home-screen app an iPhone gives the page and its fixed parts different heights, and other ones after a turn.
+   So the page takes the size of the screen itself (from web.js), and the transform makes fixed parts follow the page. */
+[data-web] { height: var(--tall, 100%); }
+@media (orientation: landscape) { [data-web] { height: var(--short, 100%); } }
+[data-web] body { transform: translateZ(0); }
+[data-web], [data-web] body { overscroll-behavior: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+[data-web] :is(input, textarea, .desc, #together-code) { -webkit-user-select: text; user-select: text; }
+[data-web] #app { padding: var(--top) var(--right) 0 var(--left); box-sizing: border-box; }
+html[data-web][data-mobile] #app { grid-template-rows: 48px minmax(0, 1fr) calc(58px + var(--low)); }
+html[data-web][data-mobile] #nav { padding-bottom: var(--low); }
+html[data-web][data-mobile] #nav button { font-size: 9.5px; letter-spacing: -.02em; }
+[data-web] #app.playing { padding: 0; }
+[data-web] #mascot { bottom: calc(58px + var(--low)); }
+[data-web] #toast { bottom: calc(84px + var(--low)); }
+[data-web] #update { bottom: calc(70px + var(--low)); }
+[data-web] #together { top: calc(56px + var(--top)); }
+[data-web] #player .top { padding-top: max(14px, var(--top)); }
+[data-web] #player .bottom { padding-bottom: max(14px, var(--bottom)); }
+.web-hint { position: fixed; z-index: 60; left: 12px; right: 12px; bottom: calc(70px + env(safe-area-inset-bottom)); display: flex; align-items: center; gap: 12px; background: var(--solid); }
+.web-hint span { flex: 1; }
+.web-note { position: fixed; z-index: 90; inset: 0; display: grid; place-items: center; margin: 0; padding: 32px; text-align: center; background: #111214; color: #e8e6e3; font: 16px system-ui; }

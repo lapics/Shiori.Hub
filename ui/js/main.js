@@ -1,12 +1,12 @@
 // Hub: views and navigation.
 import { $, $$, q, one, esc, now, invoke, listen, emit, appWindow, fileUrl, clock, hours, daysAgo, dayKey,
-  totals, streak, continueTarget, getSettings, setSetting } from './core.js';
+  totals, streak, continueTarget, getSettings, setSetting, MOBILE, WEB } from './core.js';
 import * as api from './api.js';
 import * as player from './player.js';
 import { find, isLink } from './find.js';
 import * as online from './online.js';
 import { episodeNumber } from './subs.js';
-import { applyTheme } from './theme.js';
+import { applyTheme, THEMES } from './theme.js';
 import { applyBackground } from './backgrounds.js';
 import { settingsView, switchDesign } from './settings.js';
 import { setLanguage, tr, locale } from './i18n.js';
@@ -16,6 +16,7 @@ import { DEFAULT_HOTKEYS } from './keys.js';
 import { franchise } from './franchise.js';
 import * as fillers from './fillers.js';
 import * as together from './together.js';
+import * as account from './account.js';
 
 const view = $('#view');
 const toast = player.toast;
@@ -26,7 +27,11 @@ let current = ['home'];
 let renderId = 0;
 let pasteImage = null;   // set by the catalog page
 
-export async function show(name, arg) {
+const trail = [];   // pages to return to with the phone's "back"
+
+export async function show(name, arg, back = false) {
+  if (!back && (name !== current[0] || (name === 'title' && arg !== current[1]))) trail.push(current);
+  if (trail.length > 30) trail.shift();
   current = [name, arg];
   const id = ++renderId;
   $$('#nav button').forEach((b) => b.classList.toggle('on', b.dataset.view === name));
@@ -37,6 +42,16 @@ export async function show(name, arg) {
   view.scrollTop = 0;
 }
 const refresh = () => show(...current);
+
+/** Called by the phone's "back" button and gesture. False: nothing left to close, leave the app. */
+window.goBack = () => {
+  if (!$('#together').hidden) $('#together-close').click();
+  else if (player.isOpen()) player.back();
+  else if (trail.length) show(...trail.pop(), true);
+  else if (current[0] !== 'home') show('home', undefined, true);
+  else return false;
+  return true;
+};
 
 /** AniList only says whether another page exists, so numbers run up to the next one. */
 function drawPager(box, hasNext, text) {
@@ -112,8 +127,8 @@ const VIEWS = {
     const pct = c?.ep.duration ? (c.ep.position / c.ep.duration) * 100 : 0;
     const where = c ? `Серія ${c.ep.num}${c.title.total ? ` з ${c.title.total}` : ''} · ${clock(c.ep.position)}${c.ep.duration ? ` / ${clock(c.ep.duration)}` : ''}` : '';
     const actions = c ? `<div class="bar"><i style="width:${pct}%"></i></div>
-      <div class="row"><button class="primary" id="go">▶ Продовжити</button><button id="more">Про тайтл</button></div>` : '';
-    const empty = `<div class="card"><h1>${esc(greeting(s.nick))}</h1><p class="muted" style="margin:10px 0 16px">Знайдіть аніме в каталозі й прикріпіть теку з серіями або посилання на відео.</p>
+      <div class="row"><button class="primary" id="go">▶︎ Продовжити</button><button id="more">Про тайтл</button></div>` : '';
+    const empty = `<div class="card"><h1>${esc(greeting(s.nick))}</h1><p class="muted" style="margin:10px 0 16px">${MOBILE ? 'Знайдіть аніме в каталозі, виберіть озвучку та дивіться.' : 'Знайдіть аніме в каталозі й прикріпіть теку з серіями або посилання на відео.'}</p>
       <button class="primary" id="catalog">Відкрити каталог</button></div>`;
     const shelf = recent.map((t) => tile(t, `Переглянуто ${t.seen}${t.total ? ` з ${t.total}` : ''}`, t.total ? (t.seen / t.total) * 100 : null)).join('');
 
@@ -148,7 +163,7 @@ const VIEWS = {
       <select id="cat-year" ${browse.sort === 'SEASONAL' ? 'disabled' : ''}><option value="">Будь-який рік</option>${years.map((y) => `<option value="${y}" ${y === browse.year ? 'selected' : ''}>${y}</option>`).join('')}</select>
       <button id="cat-random">🎲 Випадкове</button></div>`;
     page.innerHTML = `<div class="row"><input type="search" id="s" class="grow" placeholder="Назва аніме або посилання з TikTok / Shorts / Reels…" value="${esc(text)}">
-      <button id="byframe" title="Або вставте скріншот: Ctrl+V">Знайти за кадром</button><input type="file" id="frame" accept="image/*" hidden></div>${filters}<h2>${text ? 'Результати' : SORT_LABELS[browse.sort]}</h2><div class="grid" id="res"><span class="muted">Завантаження…</span></div><div class="pager" id="pager"></div>`;
+      <button id="byframe" ${MOBILE ? '' : 'title="Або вставте скріншот: Ctrl+V"'}>Знайти за кадром</button><input type="file" id="frame" accept="image/*" hidden></div>${filters}<h2>${text ? 'Результати' : SORT_LABELS[browse.sort]}</h2><div class="grid" id="res"><span class="muted">Завантаження…</span></div><div class="pager" id="pager"></div>`;
     const res = $('#res', page);
     const openTitle = async (m) => show('title', await addTitle(m));
     if (!text) {
@@ -221,7 +236,7 @@ const VIEWS = {
     if (!t) return VIEWS.home(page);
     const eps = await q('SELECT * FROM episodes WHERE title_id = ? ORDER BY num', id);
     await localize([t]);
-    const shots = await invoke('list_shots', { title: t.original });
+    const shots = MOBILE ? [] : await invoke('list_shots', { title: t.original });
     const byNum = new Map(eps.map((e) => [e.num, e]));
     const found = t.mal_id ? online.cached(t) : { dubs: [] };
     const dubs = found?.dubs ?? [];
@@ -241,16 +256,16 @@ const VIEWS = {
 
         <div class="online-panel">
           ${!found ? '<span class="muted">Завантаження озвучок…</span>'
-            : `${next ? `<button class="primary" id="watch">▶ Серія ${next}</button>` : ''}
+            : `${next ? `<button class="primary" id="watch">▶︎ Серія ${next}</button>` : ''}
                ${dub ? `<select id="voice" title="Озвучка">${dubs.map((d) => `<option value="${esc(d.label)}" ${d === dub ? 'selected' : ''}>${esc(d.label)} · ${d.episodes.length > 1 ? `${d.episodes[0]}–${d.episodes.at(-1)}` : d.episodes[0]}</option>`).join('')}</select>`
                  : `<span class="muted">Онлайн-озвучок не знайдено</span><button id="retry">Шукати ще раз</button>`}`}
           <select id="list">${Object.entries(LISTS).map(([k, v]) => `<option value="${k}" ${k === t.list ? 'selected' : ''}>${v}</option>`).join('')}</select>
           <select id="score"><option value="">Моя оцінка</option>${[10, 9, 8, 7, 6, 5, 4, 3, 2, 1].map((n) => `<option ${n === t.my_score ? 'selected' : ''}>${n}</option>`).join('')}</select>
-          <button id="fav" class="${t.favorite ? 'on' : ''}">${t.favorite ? '♥ Улюблене' : '♡ В улюблені'}</button>
+          <button id="fav" class="${t.favorite ? 'on' : ''}">${t.favorite ? '♥︎ Улюблене' : '♡ В улюблені'}</button>
         </div>
 
-        <details class="more-local"><summary>Локальні файли, посилання, видалити тайтл</summary>
-          <div class="row"><button id="folder">Додати теку</button><button id="link">Додати посилання</button><button id="remove">Видалити</button></div>
+        <details class="more-local"><summary>${MOBILE ? 'Своє посилання, видалити тайтл' : 'Локальні файли, посилання, видалити тайтл'}</summary>
+          <div class="row"><button id="folder" ${MOBILE ? 'hidden' : ''}>Додати теку</button><button id="link">Додати посилання</button><button id="remove">Видалити</button></div>
           <div id="link-box" class="row" hidden><input type="number" id="lnum" min="1" value="${(eps.at(-1)?.num ?? 0) + 1}" style="width:80px">
             <input type="text" id="lurl" class="grow" placeholder="https://…/episode.mp4 або .m3u8"><button id="ladd" class="primary">Додати</button></div>
         </details>
@@ -262,10 +277,10 @@ const VIEWS = {
         // Missing in the chosen dub: say which one will play.
         const other = playable && !e?.src && !dub?.episodes.includes(i + 1) ? online.having(t, dubs, i + 1)[0] : null;
         return `<button data-num="${i + 1}" class="${e?.watched ? 'seen' : ''} ${playable ? '' : 'nofile'} ${other ? 'other' : ''}" ${other ? `title="Озвучка: ${esc(other.label)}"` : ''}>${i + 1}${e?.duration ? `<i style="width:${(e.position / e.duration) * 100}%"></i>` : ''}</button>`;
-      }).join('') : '<span class="muted">Знайдіть тайтл онлайн або додайте теку з відео</span>'}</div>
+      }).join('') : `<span class="muted">${MOBILE ? 'Онлайн-серій не знайдено' : 'Знайдіть тайтл онлайн або додайте теку з відео'}</span>`}</div>
       <h2>Нотатки</h2><textarea id="notes" placeholder="Враження, на чому зупинився…">${esc(t.notes)}</textarea>
-      <h2>Кадри</h2>${shots.length ? `<div class="row" style="margin-bottom:10px"><button id="openshots">Відкрити теку</button></div>
-        <div class="shots">${shots.slice(0, 24).map((s) => `<img src="${esc(fileUrl(s))}" loading="lazy" alt="">`).join('')}</div>` : '<span class="muted">Натисніть C під час перегляду</span>'}
+      ${MOBILE ? '' : `<h2>Кадри</h2>${shots.length ? `<div class="row" style="margin-bottom:10px"><button id="openshots">Відкрити теку</button></div>
+        <div class="shots">${shots.slice(0, 24).map((s) => `<img src="${esc(fileUrl(s))}" loading="lazy" alt="">`).join('')}</div>` : '<span class="muted">Натисніть C під час перегляду</span>'}`}
       <div id="similar"></div>`;
 
     const set = async (column, value) => {
@@ -384,15 +399,16 @@ async function applySettings(keys) {
   const touched = (...names) => !keys || keys.some((k) => names.some((n) => k.startsWith(n)));
   applyTheme(s);
   player.configure(s);
-  if (touched('lang')) await invoke('set_tray_labels', { labels: ['Відкрити хаб', 'Показати / сховати віджет', 'Вимкнути «клік-крізь»', 'Вийти'].map(tr) });
+  if (MOBILE) window.Phone?.bars(!!THEMES[s.theme]?.light, (THEMES[s.theme] ?? THEMES.graphite).bg);
+  if (touched('lang') && !MOBILE) await invoke('set_tray_labels', { labels: ['Відкрити хаб', 'Показати / сховати віджет', 'Вимкнути «клік-крізь»', 'Вийти'].map(tr) });
   if (touched('bg')) await applyBackground(s);
   if (touched('mascot')) await applyMascot(s);
-  if (touched('hotkeys')) {
+  if (touched('hotkeys') && !MOBILE) {
     const map = Object.entries(s.hotkeys ?? DEFAULT_HOTKEYS).filter(([, combo]) => combo);
     const failed = await invoke('set_hotkeys', { keys: map.map(([action, combo]) => [combo, action]) });
     if (failed.length && keys) toast(`Зайнято іншою програмою: ${failed.join(', ')}`);
   }
-  if (keys?.includes('widget')) await invoke('set_widget', { visible: s.widget });
+  if (keys?.includes('widget') && !MOBILE) await invoke('set_widget', { visible: s.widget });
   if (touched('widgetCorner')) await setSetting('widgetPos', null);
   emit('settings-changed');
 }
@@ -594,6 +610,14 @@ listen('action', (e) => {
 
 await applySettings(null);
 await show('home');
+account.init({
+  playing: player.isOpen,
+  lists: () => { if (!player.isOpen() && ['home', 'lists', 'stats', 'calendar'].includes(current[0])) refresh(); },
+});
+if (WEB?.google) {
+  await account.resumeGoogle().catch((e) => toast(e.message));
+  await show('settings', 'account');
+}
 checkUpdate(false);
 // The app lives in the tray for days.
 setInterval(() => checkUpdate(false), 6 * 3600 * 1000);

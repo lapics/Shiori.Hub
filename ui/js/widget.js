@@ -46,16 +46,16 @@ async function render() {
   const where = c ? `Серія ${c.ep.num} · ${clock(c.ep.position)}` : 'Ще нічого не дивились';
   const bar = c ? `<div class="bar"><i style="width:${pct}%"></i></div>` : '';
   const go = (label) => `<button class="primary" id="go">${label}</button>`;
-  const label = c ? '▶ Продовжити' : 'Відкрити хаб';
+  const label = c ? '▶︎ Продовжити' : 'Відкрити хаб';
   const foot = s.widgetStats
     ? `<div class="foot" data-stats><span><strong>${hours(all.seconds)}</strong> год</span><span><strong>${all.episodes}</strong> серій</span><span><strong>${days}</strong> дн. поспіль</span></div>` : '';
 
   const variants = {
     card: () => `<div class="now" data-tauri-drag-region>${cover}<div class="info" data-tauri-drag-region><b>${name}</b><span class="muted">${where}</span>${bar}${go(label)}</div></div>${foot}`,
-    slim: () => `<div class="now" data-tauri-drag-region>${cover}<div class="info" data-tauri-drag-region><b>${name}</b><span class="muted">${where}</span>${bar}</div>${go('▶')}</div>`,
+    slim: () => `<div class="now" data-tauri-drag-region>${cover}<div class="info" data-tauri-drag-region><b>${name}</b><span class="muted">${where}</span>${bar}</div>${go('▶︎')}</div>`,
     poster: () => `${cover}<div class="info" data-tauri-drag-region><b>${name}</b><span class="muted">${where}</span>${bar}${go(label)}</div>${foot}`,
     stats: async () => `<div class="numbers" data-stats><span><strong>${hours(all.seconds)}</strong>годин</span><span><strong>${all.episodes}</strong>серій</span><span><strong>${days}</strong>поспіль</span></div>
-      <div class="heat">${await activity()}</div>${go(c ? `▶ ${name}` : label)}`,
+      <div class="heat">${await activity()}</div>${go(c ? `▶︎ ${name}` : label)}`,
   };
   root.innerHTML = await (variants[s.widgetStyle] ?? variants.card)();
   $('#go').onclick = () => invoke('show_main', { action: c ? 'continue' : 'open' });

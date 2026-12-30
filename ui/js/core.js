@@ -1,6 +1,11 @@
 // Shared helpers and the database layer (used by the hub and the widget).
 import { DEFAULTS } from './theme.js';
 const T = window.__TAURI__;
+/** A phone or a tablet: another layout, and no tray, widget, files or window of its own. */
+export const MOBILE = !!window.WEB || /Android|iPhone|iPad/.test(navigator.userAgent);
+/** Opened as a site: web/site/web.js stands in for the native side. */
+export const WEB = window.WEB;
+if (MOBILE) document.documentElement.dataset.mobile = '';
 export const invoke = T.core.invoke;
 export const fileUrl = T.core.convertFileSrc;
 export const listen = T.event.listen;

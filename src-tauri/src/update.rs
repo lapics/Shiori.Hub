@@ -26,6 +26,7 @@ fn numbers(version: &str) -> Vec<u32> {
 }
 
 /// The installer leaves its uninstaller next to the program; a portable folder has none.
+/// On a phone there is nothing of the kind either: a new version is downloaded by hand.
 fn installed() -> bool {
     std::env::current_exe().ok().and_then(|exe| Some(exe.parent()?.join("uninstall.exe").exists())).unwrap_or(false)
 }
@@ -57,8 +58,7 @@ pub async fn check_update(app: AppHandle) -> Result<Value, String> {
 #[tauri::command]
 pub async fn install_update(app: AppHandle) -> Result<(), String> {
     if !installed() {
-        std::process::Command::new("explorer").arg(PAGE).spawn().map_err(|e| e.to_string())?;
-        return Ok(());
+        return crate::open_url(&app, PAGE);
     }
     let bytes = download(&latest()?)?;
     let file = std::env::temp_dir().join(ASSET);

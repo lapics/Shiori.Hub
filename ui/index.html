@@ -2,7 +2,7 @@
 <html lang="uk">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Shiori.Hub</title>
   <link rel="stylesheet" href="app.css">
 </head>
@@ -37,18 +37,19 @@
       </div>
     </header>
     <nav id="nav">
-      <button data-view="home">Головна</button>
-      <button data-view="catalog">Каталог</button>
-      <button data-view="lists">Мої списки</button>
-      <button data-view="calendar">Календар</button>
-      <button data-view="stats">Статистика</button>
-      <button data-view="settings">Налаштування</button>
+      <button data-view="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v8.5a.5.5 0 0 1-.5.5H15v-6H9v6H4.5a.5.5 0 0 1-.5-.5z"/></svg><span>Головна</span></button>
+      <button data-view="catalog"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><span>Каталог</span></button>
+      <button data-view="lists"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 4h11v16l-5.5-4-5.5 4z"/></svg><span>Мої списки</span></button>
+      <button data-view="calendar"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5.5" width="16" height="14.5" rx="2"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/></svg><span>Календар</span></button>
+      <button data-view="stats"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20v-7M12 20V5M19 20v-10"/></svg><span>Статистика</span></button>
+      <button data-view="settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg><span>Налаштування</span></button>
     </nav>
     <main id="view"></main>
 
     <section id="player" hidden>
-      <video id="video" preload="auto"></video>
+      <video id="video" preload="auto" playsinline></video>
       <div class="drag" data-tauri-drag-region></div>
+      <div id="p-jump"></div>
       <div class="top ui">
         <button id="p-back" title="Назад (Esc)">&#x2190;</button>
         <div id="p-title"></div>
@@ -68,14 +69,15 @@
         <div id="p-buffer" title="Завантажено наперед"><i></i></div>
         <input id="p-seek" type="range" min="0" max="1000" value="0">
         <div class="row">
-          <button id="p-play" class="primary">&#x25B6;</button>
-          <button id="p-prev" title="Попередня серія">&#x23EE;</button>
-          <button id="p-nextep" title="Наступна серія (N)">&#x23ED;</button>
+          <button id="p-play" class="primary"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12.5-7.5z"/></svg></button>
+          <button id="p-prev" title="Попередня серія"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h2.6v14H5zM19.5 5v14L8.8 12z"/></svg></button>
+          <button id="p-nextep" title="Наступна серія (N)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16.4 5H19v14h-2.6zM4.5 5v14l10.7-7z"/></svg></button>
           <button id="p-85" title="Пропустити 85 с (S)">+85 с</button>
           <span id="p-time">0:00 / 0:00</span>
           <span class="grow"></span>
+          <button id="p-more" class="phone-only" title="Налаштування перегляду"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg></button>
           <input id="p-volume" type="range" min="0" max="100" title="Гучність">
-          <select id="p-audio" title="Озвучка" hidden></select>
+          <div id="p-options"><select id="p-audio" title="Озвучка" hidden></select>
           <select id="p-quality" title="Якість" hidden></select>
           <select id="p-subs" title="Субтитри"></select>
           <select id="p-speed" title="Швидкість">
@@ -85,7 +87,7 @@
           <select id="p-sleep" title="Таймер сну">
             <option value="">Таймер сну</option><option value="episode">Після серії</option>
             <option value="30">30 хв</option><option value="60">60 хв</option>
-          </select>
+          </select></div>
           <label class="pip-only">Прозорість <input id="p-opacity" type="range" min="25" max="100" value="100"></label>
           <button id="p-lock" class="pip-only" title="Ctrl+Alt+X">Клік-крізь</button>
           <button id="p-shot" title="Скріншот кадру (C)">Кадр</button>

@@ -1,5 +1,5 @@
 // "What anime is this?": from a short-video link or a pasted screenshot to the title page.
-import { $$, esc, clock, invoke } from './core.js';
+import { $$, esc, clock, invoke, MOBILE } from './core.js';
 import * as api from './api.js';
 import { localize } from './names.js';
 
@@ -164,8 +164,10 @@ export async function find(box, input, open, searchByName) {
     }
     box.innerHTML = `
       <p class="muted" style="grid-column:1/-1">${matches.length
-        ? 'Точного збігу немає. Варіанти нижче можуть бути хибними. Найкраще працює чіткий скріншот без тексту й фільтрів: натисніть Ctrl+V.'
-        : 'За кадрами з відео нічого не знайшлося. Зробіть скріншот сцени (Win+Shift+S) і натисніть тут Ctrl+V.'}</p>
+        ? MOBILE ? 'Точного збігу немає. Варіанти нижче можуть бути хибними. Найкраще працює чіткий скріншот без тексту й фільтрів.'
+          : 'Точного збігу немає. Варіанти нижче можуть бути хибними. Найкраще працює чіткий скріншот без тексту й фільтрів: натисніть Ctrl+V.'
+        : MOBILE ? 'Нічого не знайшлося. Зробіть скріншот сцени й натисніть «Знайти за кадром».'
+          : 'За кадрами з відео нічого не знайшлося. Зробіть скріншот сцени (Win+Shift+S) і натисніть тут Ctrl+V.'}</p>
       ${caption ? `<p style="grid-column:1/-1"><span>Підпис відео:</span> <span data-raw>${esc(caption)}</span></p>` : ''}
       ${tags.length ? `<div class="row" style="grid-column:1/-1">${tags.map((t) => `<button data-tag="${esc(t.slice(1))}">${esc(t)}</button>`).join('')}</div>` : ''}
       ${matches.map((m) => `<div class="tile" data-match="${m.id}"><img class="poster" style="aspect-ratio:16/9" src="${esc(m.image)}" alt="">
@@ -173,6 +175,6 @@ export async function find(box, input, open, searchByName) {
     $$('[data-tag]', box).forEach((b) => { b.onclick = () => searchByName(b.dataset.tag.replaceAll('_', ' ')); });
     $$('[data-match]', box).forEach((el) => { el.onclick = () => open(Number(el.dataset.match)); });
   } catch (e) {
-    box.innerHTML = `<p class="muted" style="grid-column:1/-1"><span>${esc(e.message || e)}</span>. <span>Можна вставити скріншот із відео: Ctrl+V.</span></p>`;
+    box.innerHTML = `<p class="muted" style="grid-column:1/-1"><span>${esc(e.message || e)}</span>. <span>${MOBILE ? 'Спробуйте скріншот із відео: кнопка «Знайти за кадром».' : 'Можна вставити скріншот із відео: Ctrl+V.'}</span></p>`;
   }
 }
